@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.16-fork.2
+// @version      2.6.17-fork
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
-// @description  Fork de Torn Oracle: Travel 2.6.16 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
+// @description  Fork de Torn Oracle: Travel 2.6.17 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
 // @author       Ruinbringer
 // @license      GPL-3.0-only
 // @supportURL   https://discord.gg/uCkYscEJzr
@@ -75,13 +75,24 @@ const Env = (() => {
 
   const PREFIX = "oracle:";
 
+  function rawRead(key) {
+    const raw = caps.storage
+      ? GM_getValue(PREFIX + key, undefined)
+      : window.localStorage.getItem(PREFIX + key);
+    if (raw === undefined || raw === null || raw === "") return undefined;
+    return typeof raw === "string" ? JSON.parse(raw) : raw;
+  }
+
+  function rawWrite(key, value) {
+    const raw = JSON.stringify(value);
+    if (caps.storage) GM_setValue(PREFIX + key, raw);
+    else window.localStorage.setItem(PREFIX + key, raw);
+  }
+
   function read(key, fallback) {
     try {
-      const raw = caps.storage
-        ? GM_getValue(PREFIX + key, undefined)
-        : window.localStorage.getItem(PREFIX + key);
-      if (raw === undefined || raw === null || raw === "") return fallback;
-      return typeof raw === "string" ? JSON.parse(raw) : raw;
+      const value = rawRead(key);
+      return value === undefined ? fallback : value;
     } catch (e) {
       log.warn("storage read failed for " + key, e);
       return fallback;
@@ -90,9 +101,7 @@ const Env = (() => {
 
   function write(key, value) {
     try {
-      const raw = JSON.stringify(value);
-      if (caps.storage) GM_setValue(PREFIX + key, raw);
-      else window.localStorage.setItem(PREFIX + key, raw);
+      rawWrite(key, value);
       return true;
     } catch (e) {
       log.warn("storage write failed for " + key, e);
@@ -138,13 +147,66 @@ const Env = (() => {
     } catch {}
   }
 
-  const LOG_MAX = 300;
-  const entries = [];
+  const tabId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const pageTag = tabId.slice(0, 4);
+
+  const LOG_KEY = "log";
+  const LOG_MAX = 800;
+  const LOG_AGE_MS = 7 * 24 * 3600_000;
+  const DETAIL_MAX = 600;
+  const FLUSH_MS = 2000;
+  let entries = null;
+  let unsaved = [];
+  let seq = 0;
+  let flushTimer = null;
+
+  const validRow = (r) => !!r && typeof r === "object" && typeof r.at === "number" && typeof r.message === "string";
+
+  function stored() {
+    try {
+      const list = rawRead(LOG_KEY);
+      return Array.isArray(list) ? list.filter(validRow) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function merged(list) {
+    const cutoff = Date.now() - LOG_AGE_MS;
+    const all = list.filter((r) => r.at >= cutoff)
+      .sort((a, b) => a.at - b.at || (a.seq || 0) - (b.seq || 0));
+    return all.length > LOG_MAX ? all.slice(all.length - LOG_MAX) : all;
+  }
+
+  function loaded() {
+    if (entries === null) entries = merged(stored().concat(unsaved));
+    return entries;
+  }
+
+  let saveFailed = false;
+
+  function flush() {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+    if (!unsaved.length) return;
+    entries = merged(stored().concat(unsaved));
+    unsaved = [];
+    try { rawWrite(LOG_KEY, entries); saveFailed = false; } catch { saveFailed = true; }
+  }
+
+  function everything() {
+    flush();
+    if (!saveFailed) entries = merged(stored());
+    return loaded().slice();
+  }
 
   function record(level, message, detail) {
-    const row = { at: Date.now(), level, message, detail: fmtDetail(detail) };
-    entries.push(row);
+    const row = { at: Date.now(), seq: seq++, page: pageTag, level, message: String(message),
+                  detail: fmtDetail(detail) };
+    loaded().push(row);
     if (entries.length > LOG_MAX) entries.splice(0, entries.length - LOG_MAX);
+    unsaved.push(row);
+    if (!flushTimer) flushTimer = setTimeout(flush, FLUSH_MS);
     if (level === "error" || level === "warn") {
       console[level === "error" ? "error" : "warn"]("[Torn Oracle]", message, detail || "");
     }
@@ -153,9 +215,13 @@ const Env = (() => {
 
   function fmtDetail(detail) {
     if (detail === undefined || detail === null) return null;
-    if (typeof detail === "string") return detail;
-    if (detail instanceof Error) return detail.message;
-    try { return JSON.stringify(detail); } catch { return String(detail); }
+    let text;
+    if (typeof detail === "string") text = detail;
+    else if (detail instanceof Error) text = detail.message;
+    else {
+      try { text = JSON.stringify(detail); } catch { text = String(detail); }
+    }
+    return text.length > DETAIL_MAX ? text.slice(0, DETAIL_MAX) + "…" : text;
   }
 
   const log = {
@@ -163,9 +229,20 @@ const Env = (() => {
     warn: (m, d) => record("warn", m, d),
     error: (m, d) => record("error", m, d),
     event: (m, d) => record("event", m, d),
-    entries: () => entries.slice(),
-    clear: () => entries.splice(0, entries.length),
+    user: (m, d) => record("user", m, d),
+    entries: everything,
+    flush,
+    page: pageTag,
   };
+
+  if (typeof window.addEventListener === "function") window.addEventListener("pagehide", flush);
+  if (typeof document.addEventListener === "function" && /sid=travel/.test(location.href)) {
+    document.addEventListener("visibilitychange", () => {
+      const hidden = document.visibilityState === "hidden";
+      log.info(hidden ? "tab hidden" : "tab shown");
+      if (hidden) flush();
+    });
+  }
 
   let lastTickAt = 0;
 
@@ -196,8 +273,6 @@ const Env = (() => {
       return false;
     }
   }
-
-  const tabId = Math.random().toString(36).slice(2) + Date.now().toString(36);
 
   function visible() {
     try { return document.visibilityState !== "hidden"; }
@@ -615,14 +690,20 @@ const Settings = (() => {
     return all()[name];
   }
 
+  const QUIET = new Set(["tab", "collapsed"]);
+
   function set(name, value) {
     const row = BY_NAME[name];
     if (!row) { Env.log.warn("unknown setting " + name); return false; }
     const clean = coerce(row, value);
     if (clean === undefined) return false;
     load();
+    const was = values[name];
     values[name] = clean;
     persist();
+    if (!QUIET.has(name) && JSON.stringify(was) !== JSON.stringify(clean)) {
+      Env.log.event("setting " + name + " changed", row.kind === "secret" ? (clean ? "(set)" : "(not set)") : clean);
+    }
     listeners.forEach((fn) => { try { fn(name, clean); } catch (e) { Env.log.warn("settings listener", e); } });
     return true;
   }
@@ -640,6 +721,7 @@ const Settings = (() => {
     }
     if (moved.length) {
       persist();
+      Env.log.event("settings changed on another device", moved.join(", "));
       Bus.emit("settings:remote", moved);
     }
     return moved;
@@ -796,7 +878,7 @@ const Oracle = (() => {
   const HOST = "https://torn-oracle.duckdns.org";
   const PREFIX = "/api/v1";
 
-  const SCRIPT_VERSION = "2.6.16";
+  const SCRIPT_VERSION = "2.6.17";
 
   let backoffUntil = 0;
   let consecutiveFailures = 0;
@@ -1008,7 +1090,7 @@ const Oracle = (() => {
   }
 
   return {
-    HOST, OracleError,
+    HOST, SCRIPT_VERSION, OracleError,
     haveToken, health, friendly,
     me, countries, shop, itemStock, itemBazaar, forecasts, board, exports, announcements,
     watches, addWatch, removeWatch,
@@ -4261,32 +4343,6 @@ const Page = (() => {
     return true;
   }
 
-  const textOf = (el) => (el.textContent || "").replace(/\s+/g, " ").trim();
-  const shown = (el) => !el.closest('[inert], [aria-hidden="true"]');
-
-  function homeControl() {
-    const buttons = [...document.querySelectorAll("button")].filter(shown);
-    const done = buttons.find((b) => /^Continue \(\d+\)$/.test(textOf(b)));
-    if (done) return { state: "continue", el: done };
-    const confirm = buttons.find((b) => textOf(b) === "Confirm Travel Back");
-    if (confirm) return { state: "confirm", el: confirm };
-    const link = [...document.querySelectorAll('a[role="button"]')].filter(shown)
-      .find((a) => textOf(a) === "Travel home");
-    return link ? { state: "link", el: link } : null;
-  }
-
-  function travelHomeState() {
-    const control = homeControl();
-    return control ? control.state : null;
-  }
-
-  function pressTravelHome() {
-    const control = homeControl();
-    if (!control) return false;
-    control.el.click();
-    return true;
-  }
-
   const HASH_RE = /(?:^#|&)oracle-to=([a-z]{3})\b/;
 
   function travelLink(code) {
@@ -4591,7 +4647,7 @@ const Page = (() => {
     selectedTravelType, selectedDestination, travelInventory, darkMode,
     shopRows, shopWallet, hospitalLayout, hospitalUntil, placeBar, refreshTorn,
     canPreselect, preselect, travelLink, followLink, suggest, suggested, onTravelPress,
-    tornData, emptyTornSlots, moveTornCash, travelHomeState, pressTravelHome,
+    tornData, emptyTornSlots, moveTornCash,
   };
 })();
 
@@ -7850,6 +7906,7 @@ const ViewSettings = (() => {
   let catalogueError = null;
   const openPicks = new Set();
   let shareText = "";
+  let diagText = "";
 
   const tell = (text, tone) => Panel.flash(text, tone, "settings");
 
@@ -8227,10 +8284,75 @@ const ViewSettings = (() => {
       ${kv("Reading Torn every", Math.round(tr.cadence / 1000) + "s", "o-mono")}
       ${kv("Host", (Env.isPDA ? "TornPDA" : "browser") + (Env.caps.notify ? "" : " · no notifications"))}
       <div style="margin-top:6px">${recent}</div>
+      ${diagText ? `<textarea class="o-share" data-diag rows="8" readonly spellcheck="false"
+        aria-label="Diagnostics">${Fmt.esc(diagText)}</textarea>` : ""}
       <div class="o-acts" style="margin-bottom:10px">
         <button type="button" class="o-btn" data-act="copy-diag">Copy diagnostics</button>
         <button type="button" class="o-btn" data-act="reset">Reset everything</button>
       </div>`);
+  }
+
+  const LEVELS = { user: "USER", event: "EVENT", info: "INFO", warn: "WARN", error: "ERROR" };
+
+  function stamp(at) {
+    const d = new Date(at);
+    const p = (n, w = 2) => String(n).padStart(w, "0");
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " "
+      + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()) + "." + p(d.getMilliseconds(), 3);
+  }
+
+  function zone() {
+    const off = -new Date().getTimezoneOffset();
+    const sign = off < 0 ? "-" : "+";
+    const abs = Math.abs(off);
+    let name = "";
+    try { name = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
+    return "UTC" + sign + String(Math.floor(abs / 60)).padStart(2, "0") + ":"
+      + String(abs % 60).padStart(2, "0") + (name ? " " + name : "");
+  }
+
+  function diagReport() {
+    const t = Torn.health();
+    const o = Oracle.health();
+    const tr = Tracker.health();
+    const pos = Trip.position();
+    const trip = Trip.get();
+    const entries = Env.log.entries();
+    const pad = " ".repeat(35);
+    const timeline = entries.map((e) => {
+      const head = stamp(e.at) + " " + (e.page || "----") + " " + (LEVELS[e.level] || e.level).padEnd(5) + " " + e.message;
+      return e.detail ? head + "\n" + pad + e.detail : head;
+    });
+    const journal = Trip.journal().slice(-40).map((j) => stamp(j.at) + " " + j.kind + " " + j.text
+      + (j.detail ? " | " + (typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail)) : ""));
+    const text = [
+      "Torn Oracle diagnostics",
+      "Version " + Oracle.SCRIPT_VERSION + " on " + (Env.isPDA ? "TornPDA" : "browser")
+        + (Env.caps.notify ? "" : ", no notifications"),
+      "Copied " + stamp(Date.now()) + " " + zone() + ", from page " + Env.log.page,
+      "Agent " + (navigator.userAgent || "unknown"),
+      "",
+      "Status",
+      "Torn key: " + (t.haveKey ? t.state : "not set") + ", " + t.budgetLeft + "/" + t.budget + " requests left this minute",
+      "Oracle server: " + (o.consecutiveFailures ? o.consecutiveFailures + " recent failures" : "reachable"),
+      "Position: " + (pos.known ? pos.phase : "unknown (" + pos.why + ")") + ", read every " + Math.round(tr.cadence / 1000) + "s",
+      "Trip: " + (trip.active ? trip.legs.length + " runs, phase " + trip.phase : "no active plan"),
+      "",
+      "Timeline, oldest first (" + entries.length + " entries). USER is a press or click, EVENT is what the script saw or did.",
+      ...timeline,
+      "",
+      "Plan journal",
+      ...(journal.length ? journal : ["(empty)"]),
+      "",
+      "Settings",
+      JSON.stringify(Settings.exportSafe(), null, 1),
+      "",
+      "Health",
+      JSON.stringify({ torn: t, oracle: o, sync: SettingsSync.state(), tracker: tr, runtime: trip.runtime }, null, 1),
+    ].join("\n");
+    return [Settings.get("torn_key"), Settings.get("oracle_token")]
+      .filter((s) => typeof s === "string" && s.length >= 8)
+      .reduce((out, secret) => out.split(secret).join("(hidden)"), text);
   }
 
   function wire(el) {
@@ -8521,26 +8643,12 @@ const ViewSettings = (() => {
         break;
       }
       case "copy-diag": {
-        const blob = JSON.stringify({
-          settings: Settings.exportSafe(),
-          torn: Torn.health(),
-          oracle: Oracle.health(),
-          sync: SettingsSync.state(),
-          tracker: Tracker.health(),
-          trip: {
-            phase: Trip.get().phase, legs: Trip.get().legs.length,
-            runtime: Trip.get().runtime,
-          },
-          journal: Trip.journal().slice(-40),
-          log: Env.log.entries().slice(-60),
-        }, null, 2);
-        try {
-          await navigator.clipboard.writeText(blob);
-          tell("Copied. Paste it into a bug report.");
-        } catch {
-          tell("The clipboard is not available. The report is in the console.", "warn");
-          console.log(blob);
-        }
+        const report = diagReport();
+        let copied = false;
+        try { await navigator.clipboard.writeText(report); copied = true; } catch {}
+        diagText = copied ? "" : report;
+        Panel.refresh("settings");
+        tell(copied ? "Copied. Paste it into a bug report." : "The report is in the box. Copy it from there.");
         break;
       }
       case "reset":
@@ -8728,6 +8836,7 @@ const Assist = (() => {
   let skippedSelect = null;
   let observer = null;
   let pending = null;
+  let flown = false;
   const loadedAt = Date.now();
 
   function rfc() {
@@ -8928,7 +9037,14 @@ const Assist = (() => {
     return Object.assign(res, { refused });
   }
 
+  async function flyHome() {
+    const res = await travelData("travelHome", { method: "POST" });
+    if (res.ok) flown = true;
+    return res;
+  }
+
   const ACTIONS = {
+    fly: () => flyHome(),
     bag: () => readBag(),
     find: (d) => findItem(d.ref),
     pack: (d) => packItem(d.ref),
@@ -9250,7 +9366,7 @@ const Assist = (() => {
       findFirst: mode === "agency" ? (kit.extras || []).map((e) => e.name).filter(mustFind) : [],
       found: Object.fromEntries([...found].map(([name, hits]) => [name, hits.length])),
       faction: mode === "agency" ? [...kitNames(kit)].filter((name) => packSource(name) === "faction") : [],
-      home: mode === "abroad" ? Page.travelHomeState() : null,
+      flown: mode === "abroad" && flown,
     };
   }
 
@@ -9269,19 +9385,12 @@ const Assist = (() => {
   }
 
   function decide(f) {
-    if (f.home === "continue") return { act: "fly", label: "Continue", note: "Shows your flight home." };
+    if (f.flown) return { act: "reload", label: "Reload" };
     if (f.mode === "agency" && f.target && (f.target.from === "link" || f.target.from === "alert")
         && f.selected !== f.target.code) {
       return selectStep(f);
     }
     const step = nextStep(f);
-    if (step && step.act === "fly") {
-      if (f.home === "confirm") return Object.assign({}, step, { label: "Confirm travel back" });
-      if (f.home === null) {
-        return { label: step.label, note: "Torn's Travel home button is not on this page.", ready: step.ready };
-      }
-      return step;
-    }
     if (!step || f.slotsKnown !== false) return step;
     if (step.act === "use" || step.act === "sell") {
       return Object.assign({}, step, { act: "bag", label: "Read your bag", note: "Next: " + step.label + "." });
@@ -9433,6 +9542,58 @@ const Assist = (() => {
     return { label: watching, note: room + " slots to fill.", ready, watch: true, skip: "wait" };
   }
 
+  function tally(names) {
+    const counts = new Map();
+    for (const name of names) counts.set(name, (counts.get(name) || 0) + 1);
+    return [...counts].map(([name, n]) => (n > 1 ? name + " ×" + n : name)).join(", ");
+  }
+
+  function describe(f) {
+    const parts = [f.mode];
+    if (f.mode === "abroad") {
+      const code = countryCode();
+      if (code) parts.push(Data.name(code));
+      parts.push(f.hospital ? "in hospital" : "out of hospital");
+    }
+    if (f.mode === "flight") parts.push(f.outbound ? "outbound" : "not outbound");
+    if (f.mode === "agency" && f.selected) parts.push("selected " + Data.name(f.selected));
+    if (f.wallet) {
+      parts.push("bag " + f.wallet.taken + "/" + f.wallet.capacity + (f.wallet.extra ? " +" + f.wallet.extra : ""));
+      parts.push(Fmt.price(f.wallet.money));
+    } else if (f.room !== null && f.room !== undefined) {
+      parts.push(f.room + " slots free");
+    }
+    if (f.carried) parts.push("carrying " + (f.carried.length ? tally(f.carried) : "nothing"));
+    const stock = (f.track || []).map((ref) => {
+      const row = (f.rows || []).find((r) => r.id === ref.id);
+      return row ? ref.name + " " + row.stock + " at " + Fmt.price(row.price) : null;
+    }).filter(Boolean);
+    if (stock.length) parts.push("shelf " + stock.join(", "));
+    return parts.join(" · ");
+  }
+
+  let stateKey = null;
+  let shownKey = null;
+
+  function noteState(f) {
+    const key = f.mode + (f.mode === "abroad" ? (f.hospital ? " in hospital" : " out of hospital") : "");
+    if (key === stateKey) return;
+    stateKey = key;
+    Env.log.event("travel page: " + key);
+  }
+
+  function noteShown(step, f) {
+    if (busy) return;
+    const waiting = !!step && !!step.act && settling();
+    const key = step ? JSON.stringify([step.act || null, step.label, waiting, !!step.skip]) : "hidden";
+    if (key === shownKey) return;
+    shownKey = key;
+    if (!step) { Env.log.event("assist bar hidden", describe(f)); return; }
+    const how = !step.act ? " (nothing to press)" : waiting ? " (waiting for Torn)" : "";
+    Env.log.event("assist bar shows: " + step.label + how + (step.skip ? " + Skip" : ""),
+                  [step.note, describe(f)].filter(Boolean).join(" | "));
+  }
+
   function pageKey() {
     const inv = Page.travelInventory();
     const w = Page.shopWallet();
@@ -9449,15 +9610,20 @@ const Assist = (() => {
   }
 
   async function press() {
-    if (busy || settling()) return;
     const page = pageNow(Page.mode());
     const before = facts(corrected(page));
     const step = decide(before);
-    if (!step || !step.act) return;
-    if (step.act === "fly") {
-      Page.pressTravelHome();
-      message = null;
-      setTimeout(paint, 300);
+    const label = step ? step.label : "a hidden button";
+    const ignored = busy ? "still working" : settling() ? "waiting for Torn to update the page"
+      : !step || !step.act ? "nothing to press" : "";
+    if (ignored) {
+      Env.log.user("pressed " + label + ", ignored: " + ignored, describe(before));
+      return;
+    }
+    Env.log.user("pressed " + step.label, describe(before));
+    if (step.act === "reload") {
+      Env.log.flush();
+      window.location.reload();
       return;
     }
     if (step.act === "select") {
@@ -9471,9 +9637,13 @@ const Assist = (() => {
     const stay = hospKey();
     busy = true;
     paint();
+    const sentAt = Date.now();
     let res;
     try { res = await ACTIONS[step.act](step); }
     finally { busy = false; }
+    Env.log.event("Torn " + (res.ok ? "accepted " : "refused ") + step.act
+                    + (step.ref ? " " + step.ref.name : "") + (step.amount ? " ×" + step.amount : ""),
+                  (res.message || "no message") + " | " + (Date.now() - sentAt) + " ms");
     if (res.ok) {
       const change = changeOf(step, res, before);
       const shown = showInTorn(res, cashWas);
@@ -9510,14 +9680,17 @@ const Assist = (() => {
       markVisit({ medOut: false });
     }
     message = res.message ? { text: res.message, tone: res.ok ? "" : "warn", link: res.link || "" } : null;
-    Env.log.event("assist " + step.act + (res.ok ? " ok" : " refused") + ": " + (res.message || ""));
     paint();
   }
 
   function skip() {
-    if (busy) return;
-    const step = decide(facts());
-    if (!step || !step.skip) return;
+    const f = facts();
+    const step = decide(f);
+    if (busy || !step || !step.skip) {
+      Env.log.user("pressed Skip, ignored: " + (busy ? "still working" : "nothing to skip"), describe(f));
+      return;
+    }
+    Env.log.user("pressed Skip on " + step.label, describe(f));
     const v = visit();
     if (step.skip === "pack") skipPack.add(step.ref.name);
     if (step.skip === "select") skippedSelect = step.code;
@@ -9527,7 +9700,6 @@ const Assist = (() => {
     if (step.skip === "med") markVisit({ noMed: true });
     if (step.skip === "wait") markVisit({ leave: true });
     message = null;
-    Env.log.event("assist skip " + step.skip + (step.ref ? ": " + step.ref.name : ""));
     paint();
   }
 
@@ -9596,6 +9768,7 @@ const Assist = (() => {
     const refresh = bar.querySelector(".oa-refresh");
     refresh.addEventListener("click", (ev) => {
       if (!ev.isTrusted) return;
+      Env.log.user("pressed Refresh");
       refresh.classList.remove("is-spin");
       void refresh.offsetWidth;
       refresh.classList.add("is-spin");
@@ -9626,6 +9799,7 @@ const Assist = (() => {
     const f = facts(seen);
     if (mode === "agency" && f.kit && (f.kit.extras || []).length) loadCatalogue();
     const step = decide(f);
+    noteState(f);
     if (mode === "abroad") {
       StockShare.offer();
       noticeReady(step);
@@ -9635,6 +9809,7 @@ const Assist = (() => {
         if (note) step.note = note + " " + step.note;
       }
     }
+    noteShown(step, f);
     draw(step);
   }
 
@@ -10883,7 +11058,7 @@ Env.ready().then(function boot() {
       Panel.fetchData(false);
     }
   });
-  Env.log.info("Torn Oracle v2 ready on " + mode + (Env.isPDA ? " (TornPDA)" : ""));
+  Env.log.info("Torn Oracle " + Oracle.SCRIPT_VERSION + " loaded on " + mode + (Env.isPDA ? " (TornPDA)" : ""));
 });
 
 })();
