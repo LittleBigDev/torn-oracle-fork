@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.17-fork
+// @version      2.6.19-fork
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
-// @description  Fork de Torn Oracle: Travel 2.6.17 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
+// @description  Fork de Torn Oracle: Travel 2.6.19 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
 // @author       Ruinbringer
 // @license      GPL-3.0-only
 // @supportURL   https://discord.gg/uCkYscEJzr
@@ -17,8 +17,9 @@
 // @grant        GM_addStyle
 // @grant        unsafeWindow
 // @connect      api.torn.com
-// @connect      torn-oracle.duckdns.org
+// @connect      tornexchange.com
 // @connect      weav3r.dev
+// @connect      torn-oracle.duckdns.org
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
@@ -348,27 +349,39 @@ const Data = (() => {
     return Math.round(c.minutes[0] * t.mult);
   }
 
-  // Fork : taux du bazaar par objet (généré par maj.py) : taux traders Wardogs de la catégorie + 2 points (Car : 92 %)
-  const TAUX_BAZAAR = {"9mm Uzi": 0.82, "AK-47": 0.82, "African Violet": 1.0, "Afro Comb": 0.27, "Aluminum Plate": 0.92, "Ambergris Lump": 0.27, "ArmaLite M-15A4": 0.82, "Axe": 0.82, "BT MP9": 0.82, "Banana Orchid": 1.0, "Basalt Point": 0.92, "Bear Gall": 0.27, "Bearer Bond": 0.27, "Bikini": 0.27, "Blowgun": 0.82, "Bo Staff": 0.82, "Bolt Cutters": 0.92, "Bonded Latex": 0.92, "Bottle of Sake": 0.97, "Bottle of Tequila": 0.97, "Bushmaster Carbon 15": 0.82, "Camel Plushie": 1.0, "Cannabis": 0.97, "Card Skimmer": 0.92, "Ceibo Flower": 1.0, "Chain Whip": 0.82, "Chalcedony Point": 0.92, "Chamois Plushie": 1.0, "Cherry Blossom": 1.0, "Chert Point": 0.92, "Chopsticks": 0.27, "Claymore Mine": 0.97, "Claymore Sword": 0.82, "Cobra Derringer": 0.82, "Coconut Bra": 0.27, "Combat Boots": 0.82, "Combat Gloves": 0.82, "Combat Helmet": 0.82, "Combat Pants": 0.82, "Combat Vest": 0.82, "Compass": 0.27, "Counterfeit Manga": 0.27, "Crazy Straw": 0.27, "Cricket Bat": 0.82, "Crocus": 1.0, "Crossbow": 0.82, "Dahlia": 1.0, "Dart Board": 0.27, "Desert Eagle": 0.82, "Diamond Bladed Knife": 0.82, "Diving Gloves": 0.27, "Dog Treats": 0.92, "Dozen White Roses": 1.0, "Ecstasy": 0.97, "Edelweiss": 1.0, "Elephant Statue": 0.27, "Enfield SA-80": 0.82, "Ephedrine Powder": 0.27, "Ergotamine Ampoule": 0.27, "Fire Hydrant": 0.27, "Fireworks": 0.97, "Flail": 0.82, "Flak Jacket": 0.82, "Flamethrower": 0.82, "Flare Gun": 0.82, "Flash Grenade": 0.97, "Flexible Body Armor": 0.82, "Flippers": 0.27, "Frying Pan": 0.82, "Glow Stick": 0.92, "Gold Laptop": 0.92, "Gold Plated AK-47": 0.82, "Grenade": 0.97, "Guandao": 0.82, "HEG": 0.97, "Handbag": 0.82, "Harpoon": 0.82, "Heather": 1.0, "Heckler & Koch SL8": 0.82, "Hockey Stick": 0.27, "Hydrochloric Acid": 0.92, "Ice Pick": 0.82, "Inkwell": 0.92, "Insulin": 0.27, "Ithaca 37": 0.82, "Jackhammer": 0.82, "Jade Buddha": 0.27, "Jaguar Plushie": 1.0, "Kabuki Mask": 0.27, "Kama": 0.82, "Katana": 0.82, "Ketamine": 0.97, "Kevlar Gloves": 0.82, "Knuckle Dusters": 0.82, "Kodachi": 0.82, "LSD": 0.97, "Large Suitcase": 0.92, "Leather Bullwhip": 0.82, "Lighter": 0.92, "Lion Plushie": 1.0, "Liquid Body Armor": 0.82, "Lorcin 380": 0.82, "M249 SAW": 0.82, "Macana": 0.82, "Mag 7": 0.82, "Magnesium Shavings": 0.92, "Maneki Neko": 0.27, "Mayan Statue": 0.27, "Medium Suitcase": 0.92, "Metal Nunchaku": 0.82, "Meteorite Fragment": 0.92, "Minigun": 0.82, "Model Space Ship": 0.27, "Monkey Plushie": 1.0, "Mountie Hat": 0.27, "Natural Pearls": 0.27, "Naval Cutlass": 0.82, "Nessie Plushie": 1.0, "Neumune Tablet": 0.92, "Ninja Claws": 0.82, "Ninja Star": 0.97, "Nodding Turtle": 0.27, "Obsidian Point": 0.92, "Opium": 0.97, "Orchid": 1.0, "Outer Tactical Vest": 0.82, "PCP": 0.97, "PVC Cards": 0.92, "Panda Plushie": 1.0, "Pangolin Scales": 0.27, "Paper Weight": 0.27, "Patagonian Fossil": 0.92, "Pele Charm": 0.27, "Peony": 1.0, "Pink Mac-10": 0.82, "Potassium Nitrate": 0.92, "Printing Paper": 0.92, "Proda Sunglasses": 0.27, "Qsz-92": 0.82, "Quartz Point": 0.92, "Quartzite Point": 0.92, "Raw Ivory": 0.27, "Red Fox Plushie": 1.0, "SIG 552": 0.82, "SKS Carbine": 0.82, "Safety Boots": 0.82, "Safrole Oil": 0.27, "Sai": 0.82, "Samurai Sword": 0.82, "Sensu": 0.27, "Sextant": 0.27, "Shark Fin": 0.27, "Ship in a Bottle": 0.27, "Shrooms": 0.97, "Small Suitcase": 0.92, "Smoke Grenade": 0.97, "Snorkel": 0.27, "Snowboard": 0.27, "Soccer Ball": 0.27, "Spear": 0.82, "Speed": 0.97, "Speedo": 0.27, "Sports Shades": 0.27, "Sports Sneakers": 0.92, "Springfield 1911": 0.82, "Steel Drum": 0.27, "Stick Grenade": 0.97, "Stick of Dynamite": 0.92, "Stingray Plushie": 1.0, "Sumo Doll": 0.27, "Swiss Army Knife": 0.82, "Tailor's Dummy": 0.27, "Taser": 0.82, "Taurus PT92": 0.82, "Tavor TAR-21": 0.82, "Tear Gas": 0.97, "Throwing Knife": 0.97, "Tiger Bone Powder": 0.27, "Trench Coat": 0.27, "Tribulus Omanense": 1.0, "Trout": 0.97, "Turtle Shell": 0.27, "Twin Tiger Hooks": 0.82, "Type 98 Anti Tank": 0.82, "Uncut Diamonds": 0.27, "Vektor CR-21": 0.82, "Vicodin": 0.97, "WWII Helmet": 0.82, "Wetsuit": 0.27, "Whale Meat": 0.27, "Wolverine Plushie": 1.0, "Wooden Nunchaku": 0.82, "Wushu Double Axes": 0.82, "Xanax": 0.97, "Yakitori Lantern": 0.27, "Yucca Plant": 0.27, "Zip Ties": 0.92};
-  const BOUTIQUES = {"9mm Uzi": "Big Al's Gun Shop", "AK-47": "Big Al's Gun Shop", "African Violet": "Bits 'n' Bobs", "Afro Comb": "Recycling Center", "Ambergris Lump": "Jewelry Store", "ArmaLite M-15A4": "Big Al's Gun Shop", "Axe": "Big Al's Gun Shop", "BT MP9": "Big Al's Gun Shop", "Banana Orchid": "Bits 'n' Bobs", "Bear Gall": "Nikeh Sports", "Bearer Bond": "Pawn Shop", "Bikini": "TC Clothing", "Blowgun": "Big Al's Gun Shop", "Bo Staff": "Big Al's Gun Shop", "Bottle of Sake": "Bits 'n' Bobs", "Bottle of Tequila": "Bits 'n' Bobs", "Bushmaster Carbon 15": "Big Al's Gun Shop", "Camel Plushie": "Bits 'n' Bobs", "Ceibo Flower": "Bits 'n' Bobs", "Chain Whip": "Big Al's Gun Shop", "Chamois Plushie": "Bits 'n' Bobs", "Cherry Blossom": "Bits 'n' Bobs", "Chopsticks": "Bits 'n' Bobs", "Claymore Mine": "Big Al's Gun Shop", "Claymore Sword": "Big Al's Gun Shop", "Cobra Derringer": "Big Al's Gun Shop", "Coconut Bra": "TC Clothing", "Combat Boots": "Big Al's Gun Shop", "Combat Gloves": "Big Al's Gun Shop", "Combat Helmet": "Big Al's Gun Shop", "Combat Pants": "Big Al's Gun Shop", "Combat Vest": "Big Al's Gun Shop", "Compass": "Bits 'n' Bobs", "Counterfeit Manga": "Pawn Shop", "Crazy Straw": "Recycling Center", "Cricket Bat": "Big Al's Gun Shop", "Crocus": "Bits 'n' Bobs", "Crossbow": "Big Al's Gun Shop", "Dahlia": "Bits 'n' Bobs", "Dart Board": "Recycling Center", "Desert Eagle": "Big Al's Gun Shop", "Diamond Bladed Knife": "Big Al's Gun Shop", "Diving Gloves": "TC Clothing", "Edelweiss": "Bits 'n' Bobs", "Elephant Statue": "Bits 'n' Bobs", "Enfield SA-80": "Big Al's Gun Shop", "Ephedrine Powder": "Pharmacy", "Ergotamine Ampoule": "Pharmacy", "Fire Hydrant": "Recycling Center", "Fireworks": "Big Al's Gun Shop", "Flail": "Big Al's Gun Shop", "Flak Jacket": "Big Al's Gun Shop", "Flamethrower": "Big Al's Gun Shop", "Flare Gun": "Big Al's Gun Shop", "Flash Grenade": "Big Al's Gun Shop", "Flexible Body Armor": "Big Al's Gun Shop", "Flippers": "TC Clothing", "Frying Pan": "Big Al's Gun Shop", "Grenade": "Big Al's Gun Shop", "Guandao": "Big Al's Gun Shop", "HEG": "Big Al's Gun Shop", "Harpoon": "Big Al's Gun Shop", "Heather": "Bits 'n' Bobs", "Heckler & Koch SL8": "Big Al's Gun Shop", "Hockey Stick": "Bits 'n' Bobs", "Hydrochloric Acid": "Pharmacy", "Ice Pick": "Big Al's Gun Shop", "Insulin": "Pharmacy", "Ithaca 37": "Big Al's Gun Shop", "Jackhammer": "Big Al's Gun Shop", "Jade Buddha": "Recycling Center", "Jaguar Plushie": "Bits 'n' Bobs", "Kabuki Mask": "TC Clothing", "Kama": "Big Al's Gun Shop", "Katana": "Big Al's Gun Shop", "Kevlar Gloves": "Big Al's Gun Shop", "Knuckle Dusters": "Big Al's Gun Shop", "Kodachi": "Big Al's Gun Shop", "Large Suitcase": "Bits 'n' Bobs", "Leather Bullwhip": "Big Al's Gun Shop", "Lion Plushie": "Bits 'n' Bobs", "Liquid Body Armor": "Big Al's Gun Shop", "Lorcin 380": "Big Al's Gun Shop", "M249 SAW": "Big Al's Gun Shop", "Macana": "Big Al's Gun Shop", "Mag 7": "Big Al's Gun Shop", "Maneki Neko": "Recycling Center", "Mayan Statue": "Bits 'n' Bobs", "Medium Suitcase": "Bits 'n' Bobs", "Metal Nunchaku": "Big Al's Gun Shop", "Minigun": "Big Al's Gun Shop", "Model Space Ship": "Recycling Center", "Monkey Plushie": "Bits 'n' Bobs", "Mountie Hat": "TC Clothing", "Natural Pearls": "Jewelry Store", "Naval Cutlass": "Big Al's Gun Shop", "Nessie Plushie": "Bits 'n' Bobs", "Neumune Tablet": "Pharmacy", "Ninja Claws": "Big Al's Gun Shop", "Ninja Star": "Big Al's Gun Shop", "Nodding Turtle": "Recycling Center", "Orchid": "Bits 'n' Bobs", "Outer Tactical Vest": "Big Al's Gun Shop", "Panda Plushie": "Bits 'n' Bobs", "Pangolin Scales": "Nikeh Sports", "Paper Weight": "Bits 'n' Bobs", "Pele Charm": "Bits 'n' Bobs", "Peony": "Bits 'n' Bobs", "Proda Sunglasses": "TC Clothing", "Qsz-92": "Big Al's Gun Shop", "Raw Ivory": "Pawn Shop", "Red Fox Plushie": "Bits 'n' Bobs", "SIG 552": "Big Al's Gun Shop", "SKS Carbine": "Big Al's Gun Shop", "Safety Boots": "Big Al's Gun Shop", "Safrole Oil": "Pharmacy", "Sai": "Big Al's Gun Shop", "Samurai Sword": "Big Al's Gun Shop", "Sensu": "Bits 'n' Bobs", "Sextant": "Recycling Center", "Shark Fin": "Nikeh Sports", "Ship in a Bottle": "Recycling Center", "Small Suitcase": "Bits 'n' Bobs", "Smoke Grenade": "Big Al's Gun Shop", "Snorkel": "TC Clothing", "Snowboard": "Recycling Center", "Soccer Ball": "Bits 'n' Bobs", "Spear": "Big Al's Gun Shop", "Speedo": "TC Clothing", "Sports Shades": "TC Clothing", "Springfield 1911": "Big Al's Gun Shop", "Steel Drum": "Recycling Center", "Stick Grenade": "Big Al's Gun Shop", "Stingray Plushie": "Bits 'n' Bobs", "Sumo Doll": "Bits 'n' Bobs", "Swiss Army Knife": "Big Al's Gun Shop", "Tailor's Dummy": "Recycling Center", "Taser": "Big Al's Gun Shop", "Taurus PT92": "Big Al's Gun Shop", "Tavor TAR-21": "Big Al's Gun Shop", "Tear Gas": "Big Al's Gun Shop", "Throwing Knife": "Big Al's Gun Shop", "Tiger Bone Powder": "Nikeh Sports", "Trench Coat": "TC Clothing", "Tribulus Omanense": "Bits 'n' Bobs", "Trout": "Big Al's Gun Shop", "Turtle Shell": "Jewelry Store", "Twin Tiger Hooks": "Big Al's Gun Shop", "Type 98 Anti Tank": "Big Al's Gun Shop", "Uncut Diamonds": "Jewelry Store", "Vektor CR-21": "Big Al's Gun Shop", "WWII Helmet": "Big Al's Gun Shop", "Wetsuit": "TC Clothing", "Whale Meat": "Nikeh Sports", "Wolverine Plushie": "Bits 'n' Bobs", "Wooden Nunchaku": "Big Al's Gun Shop", "Wushu Double Axes": "Big Al's Gun Shop", "Yakitori Lantern": "Recycling Center", "Yucca Plant": "Recycling Center"};
+  // Fork : taux du bazaar par objet : taux traders Wardogs de la catégorie + 2 points (Car : 92 %)
+  const TAUX_BAZAAR = {"4": 0.82, "8": 0.82, "11": 0.82, "20": 0.82, "26": 0.82, "31": 0.82, "50": 0.82, "63": 0.82, "99": 0.82, "107": 0.27, "108": 0.82, "110": 0.82, "111": 0.82, "159": 0.92, "175": 0.82, "177": 0.82, "178": 0.82, "196": 0.97, "197": 0.97, "198": 0.97, "199": 0.97, "200": 0.97, "201": 0.97, "203": 0.97, "204": 0.97, "205": 0.97, "206": 0.97, "217": 0.82, "218": 0.82, "219": 0.82, "220": 0.97, "221": 0.97, "222": 0.97, "223": 0.82, "224": 0.82, "225": 0.82, "226": 0.97, "227": 0.82, "228": 0.82, "229": 0.97, "230": 0.82, "231": 0.82, "233": 0.82, "234": 0.82, "235": 0.82, "236": 0.82, "237": 0.82, "238": 0.82, "239": 0.97, "240": 0.82, "241": 0.82, "242": 0.97, "243": 0.82, "244": 0.82, "245": 0.82, "246": 0.97, "247": 0.82, "248": 0.82, "249": 0.82, "250": 0.82, "251": 0.82, "252": 0.82, "253": 0.82, "255": 0.82, "256": 0.97, "257": 0.97, "258": 1.0, "259": 0.27, "260": 1.0, "261": 1.0, "262": 0.27, "263": 1.0, "264": 1.0, "265": 0.27, "266": 1.0, "267": 1.0, "268": 1.0, "269": 1.0, "270": 0.27, "271": 1.0, "272": 1.0, "273": 1.0, "274": 1.0, "275": 0.27, "276": 1.0, "277": 1.0, "278": 0.27, "279": 0.27, "280": 0.27, "281": 1.0, "282": 1.0, "294": 0.97, "326": 0.92, "328": 0.92, "332": 0.82, "333": 0.82, "334": 0.82, "335": 0.92, "358": 0.27, "361": 0.92, "381": 0.92, "382": 0.82, "384": 1.0, "385": 1.0, "386": 0.92, "387": 0.82, "388": 0.82, "391": 0.82, "395": 0.82, "397": 0.82, "398": 0.82, "399": 0.82, "400": 0.82, "402": 0.82, "406": 0.27, "407": 0.27, "408": 0.27, "409": 0.27, "410": 0.27, "411": 0.27, "412": 0.27, "413": 0.27, "414": 0.27, "415": 0.27, "416": 0.27, "418": 0.27, "419": 0.92, "420": 0.92, "421": 0.92, "426": 0.97, "427": 0.27, "429": 0.27, "430": 0.27, "431": 0.27, "432": 0.27, "433": 0.27, "434": 0.27, "435": 1.0, "436": 0.27, "437": 0.92, "438": 0.82, "439": 0.82, "612": 0.82, "613": 0.82, "614": 0.82, "615": 0.82, "616": 0.97, "617": 1.0, "618": 1.0, "619": 0.27, "620": 0.27, "621": 0.27, "622": 0.27, "623": 0.27, "624": 0.27, "625": 0.27, "626": 0.27, "640": 0.82, "641": 0.82, "645": 0.82, "651": 0.82, "652": 0.82, "653": 0.82, "654": 0.82, "1125": 0.92, "1246": 0.92, "1249": 0.92, "1264": 0.92, "1333": 0.92, "1348": 0.92, "1361": 0.92, "1429": 0.92, "1462": 0.92, "1466": 0.92, "1482": 0.27, "1483": 0.27, "1484": 0.27, "1485": 0.27, "1486": 0.27, "1487": 0.92, "1488": 0.92, "1489": 0.27, "1490": 0.27, "1491": 0.27, "1492": 0.27, "1493": 0.27, "1494": 0.27, "1495": 0.27, "1496": 0.27, "1497": 0.27, "1498": 0.27, "1499": 0.92, "1500": 0.92, "1501": 0.92, "1502": 0.92, "1503": 0.92, "1504": 0.92};
+  // Fork : boutique de la ville qui rachète l'objet le plus cher (aucune pour le Xanax ou l'ecstasy)
+  const BOUTIQUES = {"4": "Big Al's Gun Shop", "8": "Big Al's Gun Shop", "11": "Big Al's Gun Shop", "20": "Big Al's Gun Shop", "26": "Big Al's Gun Shop", "31": "Big Al's Gun Shop", "50": "Big Al's Gun Shop", "63": "Big Al's Gun Shop", "99": "Big Al's Gun Shop", "107": "TC Clothing", "108": "Big Al's Gun Shop", "110": "Big Al's Gun Shop", "111": "Big Al's Gun Shop", "175": "Big Al's Gun Shop", "177": "Big Al's Gun Shop", "178": "Big Al's Gun Shop", "217": "Big Al's Gun Shop", "218": "Big Al's Gun Shop", "219": "Big Al's Gun Shop", "220": "Big Al's Gun Shop", "221": "Big Al's Gun Shop", "222": "Big Al's Gun Shop", "223": "Big Al's Gun Shop", "224": "Big Al's Gun Shop", "225": "Big Al's Gun Shop", "226": "Big Al's Gun Shop", "227": "Big Al's Gun Shop", "228": "Big Al's Gun Shop", "229": "Big Al's Gun Shop", "230": "Big Al's Gun Shop", "231": "Big Al's Gun Shop", "233": "Big Al's Gun Shop", "234": "Big Al's Gun Shop", "235": "Big Al's Gun Shop", "236": "Big Al's Gun Shop", "237": "Big Al's Gun Shop", "238": "Big Al's Gun Shop", "239": "Big Al's Gun Shop", "240": "Big Al's Gun Shop", "241": "Big Al's Gun Shop", "242": "Big Al's Gun Shop", "243": "Big Al's Gun Shop", "244": "Big Al's Gun Shop", "245": "Big Al's Gun Shop", "246": "Big Al's Gun Shop", "247": "Big Al's Gun Shop", "248": "Big Al's Gun Shop", "249": "Big Al's Gun Shop", "250": "Big Al's Gun Shop", "251": "Big Al's Gun Shop", "252": "Big Al's Gun Shop", "253": "Big Al's Gun Shop", "255": "Big Al's Gun Shop", "256": "Big Al's Gun Shop", "257": "Big Al's Gun Shop", "258": "Bits 'n' Bobs", "259": "Bits 'n' Bobs", "260": "Bits 'n' Bobs", "261": "Bits 'n' Bobs", "262": "Bits 'n' Bobs", "263": "Bits 'n' Bobs", "264": "Bits 'n' Bobs", "265": "Bits 'n' Bobs", "266": "Bits 'n' Bobs", "267": "Bits 'n' Bobs", "268": "Bits 'n' Bobs", "269": "Bits 'n' Bobs", "270": "Bits 'n' Bobs", "271": "Bits 'n' Bobs", "272": "Bits 'n' Bobs", "273": "Bits 'n' Bobs", "274": "Bits 'n' Bobs", "275": "Recycling Center", "276": "Bits 'n' Bobs", "277": "Bits 'n' Bobs", "278": "TC Clothing", "279": "Recycling Center", "280": "Bits 'n' Bobs", "281": "Bits 'n' Bobs", "282": "Bits 'n' Bobs", "294": "Bits 'n' Bobs", "332": "Big Al's Gun Shop", "333": "Big Al's Gun Shop", "334": "Big Al's Gun Shop", "358": "Pawn Shop", "361": "Pharmacy", "384": "Bits 'n' Bobs", "385": "Bits 'n' Bobs", "391": "Big Al's Gun Shop", "395": "Big Al's Gun Shop", "397": "Big Al's Gun Shop", "398": "Big Al's Gun Shop", "399": "Big Al's Gun Shop", "400": "Big Al's Gun Shop", "402": "Big Al's Gun Shop", "406": "Recycling Center", "407": "Bits 'n' Bobs", "408": "Recycling Center", "409": "Recycling Center", "410": "Recycling Center", "411": "Recycling Center", "412": "TC Clothing", "413": "TC Clothing", "414": "TC Clothing", "415": "Recycling Center", "416": "Bits 'n' Bobs", "418": "Recycling Center", "419": "Bits 'n' Bobs", "420": "Bits 'n' Bobs", "421": "Bits 'n' Bobs", "426": "Bits 'n' Bobs", "427": "Bits 'n' Bobs", "429": "Bits 'n' Bobs", "430": "TC Clothing", "431": "Recycling Center", "432": "Recycling Center", "433": "Bits 'n' Bobs", "434": "Recycling Center", "436": "Recycling Center", "438": "Big Al's Gun Shop", "439": "Big Al's Gun Shop", "612": "Big Al's Gun Shop", "613": "Big Al's Gun Shop", "614": "Big Al's Gun Shop", "615": "Big Al's Gun Shop", "616": "Big Al's Gun Shop", "617": "Bits 'n' Bobs", "618": "Bits 'n' Bobs", "619": "Recycling Center", "620": "Recycling Center", "621": "TC Clothing", "622": "TC Clothing", "623": "TC Clothing", "624": "TC Clothing", "625": "TC Clothing", "626": "TC Clothing", "640": "Big Al's Gun Shop", "641": "Big Al's Gun Shop", "645": "Big Al's Gun Shop", "651": "Big Al's Gun Shop", "652": "Big Al's Gun Shop", "653": "Big Al's Gun Shop", "654": "Big Al's Gun Shop", "1249": "Pharmacy", "1482": "Pawn Shop", "1483": "Pharmacy", "1484": "Nikeh Sports", "1485": "Nikeh Sports", "1486": "Jewelry Store", "1489": "Pharmacy", "1490": "Pharmacy", "1491": "Pharmacy", "1492": "Pawn Shop", "1493": "Nikeh Sports", "1494": "Nikeh Sports", "1495": "Jewelry Store", "1496": "Jewelry Store", "1497": "Jewelry Store", "1498": "Nikeh Sports"};
 
-  // Canal retenu par unitSell selon le réglage Sell to : boutique de la ville ou bazaar
-  function channel(marketValue, sellPrice, name) {
-    const sell = unitSell(marketValue, sellPrice, Settings.get("sell_to"), name);
-    if (sell === null) return null;
-    return sell === sellPrice ? BOUTIQUES[name] : "Bazaar";
+  function bazaarSell(itemId, marketValue) {
+    return marketValue > 0 ? marketValue * (TAUX_BAZAAR[itemId] ?? 0.27) : null;
   }
 
-  function unitSell(marketValue, sellPrice, sellTo, name) {
-    const city = sellPrice > 0 && BOUTIQUES[name] ? sellPrice : null;
+  // Canal retenu par unitSell selon le réglage Sell to : boutique de la ville ou bazaar
+  function channel(itemId, marketValue, cityPrice) {
+    const sell = unitSell(itemId, marketValue, cityPrice);
+    if (sell === null) return null;
+    return sell === cityPrice ? BOUTIQUES[itemId] : "Bazaar";
+  }
+
+  function playerSell(itemId, marketValue) {
+    const own = Prices.price(itemId);
+    if (own !== null) return own;
+    return bazaarSell(itemId, marketValue);
+  }
+
+  function unitSell(itemId, marketValue, cityPrice) {
+    const sellTo = Settings.get("sell_to");
+    const city = cityPrice > 0 && BOUTIQUES[itemId] ? cityPrice : null;
     if (sellTo === "city") return city;
-    const players = marketValue > 0 ? marketValue * (TAUX_BAZAAR[name] ?? 0.27) : null;
+    const players = playerSell(itemId, marketValue);
     if (sellTo === "best" && city !== null) return players === null ? city : Math.max(city, players);
     return players;
   }
 
-  function margin(marketValue, sellPrice, cost, sellTo, name) {
-    const sell = unitSell(marketValue, sellPrice, sellTo, name);
+  function margin(itemId, marketValue, cityPrice, cost) {
+    const sell = unitSell(itemId, marketValue, cityPrice);
     return sell === null || cost === null || cost === undefined ? null : sell - cost;
   }
 
@@ -403,7 +416,7 @@ const Data = (() => {
     DEFAULT_ITEM_TYPES, TRAVEL_BY_INDEX,
     codes: () => Object.keys(COUNTRIES),
     list: () => Object.values(COUNTRIES),
-    flightMinutes, profitPerMinute, unitSell, margin, channel, name, itemType,
+    flightMinutes, profitPerMinute, playerSell, bazaarSell, unitSell, margin, channel, name, itemType,
   };
 })();
 
@@ -423,79 +436,87 @@ const Settings = (() => {
     { name: "oracle_token_id", group: "account", kind: "int", def: 0, hidden: true,
       label: "Token id" },
 
-    { name: "travel_type", group: "trips", kind: "choice", def: "airstrip", sync: "travel_type",
+    { name: "travel_type", group: "configs", kind: "choice", def: "airstrip", sync: "travel_type",
       choices: () => Object.entries(Data.TRAVEL_TYPES).map(([v, t]) => [v, t.label]),
       label: "Travel method",
       help: "Sets your flight times." },
-    { name: "capacity", group: "trips", kind: "int", def: 28, min: 1, max: 500, sync: "capacity",
+    { name: "capacity", group: "configs", kind: "int", def: 28, min: 1, max: 500, sync: "capacity",
       auto: "capacity_from_page",
       label: "Suitcase size",
       help: "Items you carry per flight." },
-    { name: "capacity_from_page", group: "trips", kind: "bool", def: true, hidden: true,
+    { name: "capacity_from_page", group: "configs", kind: "bool", def: true, hidden: true,
       label: "Automatic" },
-    { name: "extra_slots", group: "trips", kind: "int", def: 0, min: 0, max: 50, sync: "extra_slots",
+    { name: "extra_slots", group: "configs", kind: "int", def: 0, min: 0, max: 50, sync: "extra_slots",
       auto: "extra_slots_from_page",
       label: "Company extra slots",
       help: "Slots your job adds for flowers or plushies only." },
-    { name: "extra_slots_from_page", group: "trips", kind: "bool", def: true, hidden: true,
+    { name: "extra_slots_from_page", group: "configs", kind: "bool", def: true, hidden: true,
       label: "Automatic" },
-    { name: "extra_type", group: "trips", kind: "choice", def: "Flower", sync: "extra_type",
+    { name: "extra_type", group: "configs", kind: "choice", def: "Flower", sync: "extra_type",
       choices: () => [["Flower", "Flowers"], ["Plushie", "Plushies"]],
       showIf: () => Settings.get("extra_slots") > 0,
       label: "Extra slots hold" },
-    { name: "end_hours", group: "trips", kind: "number", def: 8, min: 0.5, max: 16, step: 0.5,
+    { name: "end_hours", group: "configs", kind: "number", def: 8, min: 0.5, max: 16, step: 0.5,
       unit: "h", sync: "end_hours",
       label: "Plan ahead",
       help: "How far ahead a plan reaches, up to 16 hours." },
-    { name: "landing_aim", group: "trips", kind: "choice", def: "auto", sync: "landing_aim",
+    { name: "landing_aim", group: "configs", kind: "choice", def: "auto", sync: "landing_aim",
       choices: () => [["auto", "Automatic"], ["restock", "Start of the restock window"],
                       ["stock", "When stock is likely there"]],
       label: "Landing time",
       help: "Start of the restock window lands you at the earliest restock minute you can reach, to wait in hospital. Automatic picks it when the Assist tab has a self-hosp item." },
-    { name: "drug_priority", group: "trips", kind: "bool", def: false, sync: "drug_priority",
+    { name: "drug_priority", group: "configs", kind: "bool", def: false, sync: "drug_priority",
       label: "Plan around drug cooldown",
       help: "Times a departure for when your drug cooldown ends." },
-    { name: "max_drug_wait", group: "trips", kind: "int", def: 30, min: 1, max: 240,
+    { name: "max_drug_wait", group: "configs", kind: "int", def: 30, min: 1, max: 240,
       unit: "min", sync: "max_drug_wait",
       label: "Longest wait for the cooldown",
       help: "How long a departure may wait for it." },
-    { name: "confirm_travel", group: "trips", kind: "bool", def: false,
+    { name: "confirm_travel", group: "configs", kind: "bool", def: false,
       label: "Confirm before you fly",
       help: "Asks before Torn's Travel button sends you abroad, and names your plan's country if you picked another one." },
-
-    { name: "plan_countries", group: "buying", kind: "codes", def: [], sync: "plan_countries",
-      label: "Countries",
-      help: "None selected means every country." },
-    { name: "item_types", group: "buying", kind: "types", def: Data.DEFAULT_ITEM_TYPES,
-      sync: "item_types",
-      label: "Item categories",
-      help: "None selected means every category." },
-    { name: "plan_items", group: "buying", kind: "picks", def: {}, sync: "plan_items",
-      label: "Items",
-      help: "Pick items in a category to plan only those. A category with none picked plans all its items." },
-    { name: "exclude_types", group: "buying", kind: "types", def: [], hidden: true,
-      sync: "exclude_types", label: "Excluded categories" },
-    { name: "min_margin", group: "buying", kind: "int", def: 0, min: 0, unit: "$",
-      sync: "min_margin",
-      label: "Least profit per item",
-      help: "Skips items that earn less." },
-    { name: "max_cost", group: "buying", kind: "int", def: 0, min: 0, unit: "$", sync: "max_cost",
-      label: "Highest price per item",
-      help: "0 means no limit." },
-    { name: "sell_to", group: "buying", kind: "choice", def: "best", sync: "sell_to",
+    { name: "sell_to", group: "configs", kind: "choice", def: "best", sync: "sell_to",
       choices: () => [["players", "Players"], ["city", "City shops"], ["best", "Best price"]],
       label: "Sell to",
       help: "Plans and boards count profit for items sold to players or to city shops. Best price counts each item at whichever pays more." },
-    { name: "haircut_pct", group: "buying", kind: "number", def: 5, min: 0, max: 99, step: 0.5,
+    { name: "haircut_pct", group: "configs", kind: "number", def: 5, min: 0, max: 99, step: 0.5,
       unit: "%", sync: "haircut_pct", showIf: () => false,  /* Fork : décote remplacée par le taux du bazaar de chaque objet */
       label: "Sell under market by",
-      help: "Profit is counted at this discount to market value." },
+      help: "Items without your own price count profit at this discount to market value." },
+    { name: "price_source", group: "configs", kind: "choice", def: "", hidden: true, sync: "price_source",
+      choices: () => [["", "None"], ["te", "TornExchange"], ["w3b", "TornW3B"]],
+      label: "Price list" },
+    { name: "price_trader", group: "configs", kind: "string", def: "", hidden: true, sync: "price_trader",
+      label: "Price list of" },
+    { name: "te_key", group: "configs", kind: "secret", def: "", hidden: true,
+      label: "TornExchange API key" },
+    { name: "own_prices", group: "configs", kind: "prices", def: {}, hidden: true, sync: "own_prices",
+      label: "Prices set by hand" },
 
-    { name: "landing_target", group: "forecast", kind: "number", def: 75, min: 0, max: 99, step: 5,
+    { name: "plan_countries", group: "filters", kind: "codes", def: [], sync: "plan_countries",
+      label: "Countries",
+      help: "None selected means every country." },
+    { name: "item_types", group: "filters", kind: "types", def: Data.DEFAULT_ITEM_TYPES,
+      sync: "item_types",
+      label: "Item categories",
+      help: "None selected means every category." },
+    { name: "plan_items", group: "filters", kind: "picks", def: {}, sync: "plan_items",
+      label: "Items",
+      help: "Pick items in a category to plan only those. A category with none picked plans all its items." },
+    { name: "exclude_types", group: "filters", kind: "types", def: [], hidden: true,
+      sync: "exclude_types", label: "Excluded categories" },
+    { name: "min_margin", group: "filters", kind: "int", def: 0, min: 0, unit: "$",
+      sync: "min_margin",
+      label: "Least profit per item",
+      help: "Skips items that earn less." },
+    { name: "max_cost", group: "filters", kind: "int", def: 0, min: 0, unit: "$", sync: "max_cost",
+      label: "Highest price per item",
+      help: "0 means no limit." },
+    { name: "landing_target", group: "filters", kind: "number", def: 75, min: 0, max: 99, step: 5,
       unit: "%", sync: "landing_target", pct: true,
       label: "Confidence target",
       help: "Lower finds more runs. Higher is safer." },
-    { name: "landing_floor", group: "forecast", kind: "number", def: 25, min: 0, max: 95, step: 5,
+    { name: "landing_floor", group: "filters", kind: "number", def: 25, min: 0, max: 95, step: 5,
       unit: "%", sync: "landing_floor", pct: true,
       label: "Stock left when you land",
       help: "The share of a full shelf that must still be there." },
@@ -517,10 +538,6 @@ const Settings = (() => {
       label: "Show my plan on Discord",
       help: "Posts your plan to your Discord thread or DMs and updates it when you re-plan." },
 
-    { name: "share_stock", group: "stock", kind: "bool", def: true,
-      label: "Share shop stock",
-      help: "Sends the stock and prices of the foreign shop you are viewing to Torn Oracle for restock times. Readings are stored without your name. The account that sent them is kept for 14 days." },
-
     { name: "assist_kit", group: "assist", kind: "kit", hidden: true, sync: "assist_kit",
       def: { hosp: null, hosps: 1, med: null, meds: 0, extras: [] },
       label: "Trip kit" },
@@ -535,24 +552,28 @@ const Settings = (() => {
     { name: "assist_export", group: "assist", kind: "bool", def: false, hidden: true,
       sync: "assist_export", label: "Pack the best export" },
 
-    { name: "collapsed", group: "display", kind: "bool", def: false, hidden: true,
+    { name: "collapsed", group: "options", kind: "bool", def: false, hidden: true,
       label: "Panel collapsed" },
-    { name: "tab", group: "display", kind: "string", def: "plan", hidden: true,
+    { name: "tab", group: "options", kind: "string", def: "plan", hidden: true,
       label: "Last tab" },
-    { name: "minimal", group: "display", kind: "bool", def: false,
+    { name: "minimal", group: "options", kind: "bool", def: false,
       label: "Minimal view",
       help: "Shows only what you need to act." },
-    { name: "clock_24h", group: "display", kind: "bool", def: true,
+    { name: "clock_24h", group: "options", kind: "bool", def: true,
       label: "24-hour clock" },
-    { name: "follow_page", group: "display", kind: "bool", def: true,
+    { name: "follow_page", group: "options", kind: "bool", def: true,
       label: "Follow the page",
       help: "The Shops tab shows the country you pick on Torn. Plans use your flight type and free travel slots." },
+    { name: "share_stock", group: "options", kind: "bool", def: true,
+      label: "Share shop stock",
+      help: "Sends the stock and prices of the foreign shop you are viewing to Torn Oracle for restock times. Readings are stored without your name. The account that sent them is kept for 14 days." },
   ];
 
   const MAX_MEDS = 20;
   const MAX_TRACKED = 10;
   const MAX_EXTRAS = 10;
   const MAX_EXTRA_COUNT = 50;
+  const MAX_OWN_PRICES = 500;
 
   const BY_NAME = {};
   for (const row of SCHEMA) BY_NAME[row.name] = row;
@@ -659,6 +680,17 @@ const Settings = (() => {
         }
         return out.slice(0, MAX_TRACKED);
       }
+      case "prices": {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+        const out = {};
+        for (const [id, e] of Object.entries(raw).slice(0, MAX_OWN_PRICES)) {
+          const n = Number(id);
+          const price = Math.round(Number(e && e.price));
+          const label = e && typeof e.name === "string" ? e.name.trim().slice(0, 64) : "";
+          if (Number.isInteger(n) && n > 0 && price > 0 && price <= 1e12 && label) out[n] = { price, name: label };
+        }
+        return out;
+      }
       case "secret":
       case "string":
         return typeof raw === "string" ? raw : undefined;
@@ -745,7 +777,7 @@ const Settings = (() => {
     return out;
   }
 
-  const SHARED_GROUPS = ["trips", "buying", "forecast"];
+  const SHARED_GROUPS = ["configs", "filters"];
   const OWN = ["travel_type", "capacity", "extra_slots", "extra_type"];
   const planRows = () => SCHEMA.filter((r) => SHARED_GROUPS.includes(r.group) && !r.hidden);
   const assistRows = () => SCHEMA.filter((r) => r.group === "assist");
@@ -863,12 +895,12 @@ const Settings = (() => {
   }
 
   return {
-    SCHEMA, BY_NAME, VERSION, MAX_MEDS, MAX_TRACKED, MAX_EXTRAS, MAX_EXTRA_COUNT,
+    SCHEMA, BY_NAME, VERSION, MAX_MEDS, MAX_TRACKED, MAX_EXTRAS, MAX_EXTRA_COUNT, MAX_OWN_PRICES,
     load, all, get, set, apply, sync, onChange, exportSafe, exportShared, importShared,
     planCountries, aimAtRestock,
     MAX_PRESETS, MAX_PRESET_NAME, presets, applyPresets, savePreset, loadPreset, renamePreset, currentPreset, presetMatches,
     deletePreset,
-    groups: () => ["account", "trips", "buying", "forecast", "alerts", "stock", "display"],
+    groups: () => ["account", "configs", "filters", "alerts", "options"],
   };
 })();
 
@@ -878,7 +910,7 @@ const Oracle = (() => {
   const HOST = "https://torn-oracle.duckdns.org";
   const PREFIX = "/api/v1";
 
-  const SCRIPT_VERSION = "2.6.17";
+  const SCRIPT_VERSION = "2.6.19";
 
   let backoffUntil = 0;
   let consecutiveFailures = 0;
@@ -907,6 +939,12 @@ const Oracle = (() => {
     no_account: "That Torn Oracle account no longer exists.",
     no_watch: "That watch is already gone.",
     no_token_found: "That token is already gone.",
+    no_message: "Describe the problem.",
+    too_long: "The description can be at most 4000 characters.",
+    bad_link: "Links must start with http:// or https://.",
+    long_link: "Links can be at most 500 characters.",
+    too_many_links: "Add at most 8 links.",
+    too_many_reports: "You can send 3 reports an hour. Try again later.",
   };
 
   const FALLBACK = "Torn Oracle could not answer that.";
@@ -1074,6 +1112,8 @@ const Oracle = (() => {
   const settingsGet = () => get("/settings").then((r) => r.data);
   const settingsSave = (changes) => post("/settings", changes).then((r) => r.data);
 
+  const report = (body) => post("/report", body).then((r) => r.data);
+
   const signup = (tornKey, evictOldest = false) => {
     const body = { key: tornKey };
     if (evictOldest) body.evict_oldest = true;
@@ -1097,7 +1137,7 @@ const Oracle = (() => {
     tokensList, tokenCreate, tokenDelete,
     putTrip, clearTrip, heartbeat, shareStock,
     settingsGet, settingsSave, planGet, planPut,
-    signup,
+    signup, report,
     updateDue: () => updateDue,
   };
 })();
@@ -1266,6 +1306,287 @@ const PlanSync = (() => {
   return { pull, changed, forget, state: () => ({ known, lastError }) };
 })();
 
+const Prices = (() => {
+  "use strict";
+
+  const LIST_KEY = "price_list";
+  const FRESH_MS = 30 * 60_000;
+  const RETRY_MS = 5 * 60_000;
+  const PRESS_GAP_MS = 60_000;
+  const REFUSED_MS = 15 * 60_000;
+
+  const SOURCES = {
+    te: { label: "TornExchange", short: "TE", needsKey: true },
+    w3b: { label: "TornW3B", short: "W3B", needsKey: false },
+  };
+
+  let list = Env.read(LIST_KEY, null);
+  let busy = false;
+  let error = null;
+  let triedAt = 0;
+  let waitUntil = 0;
+  let nameTried = null;
+
+  const linked = () => (SOURCES[Settings.get("price_source")] ? Settings.get("price_source") : null);
+  const trader = () => Settings.get("price_trader").trim();
+  const listKey = (src, who) => src + ":" + (who.toLowerCase() || "me");
+  const needsKey = () => linked() === "te" && !Settings.get("te_key");
+
+  function current() {
+    const src = linked();
+    return src && list && list.key === listKey(src, trader()) ? list : null;
+  }
+
+  function own(id) {
+    const e = Settings.get("own_prices")[id];
+    return e ? e.price : null;
+  }
+
+  function listed(id) {
+    const l = current();
+    const p = l && l.items[id];
+    return p > 0 ? p : null;
+  }
+
+  function lookup(id) {
+    const hand = own(id);
+    if (hand !== null) return { price: hand, from: "hand" };
+    const p = listed(id);
+    return p !== null ? { price: p, from: linked() } : null;
+  }
+
+  function price(id) {
+    if (Settings.get("sell_to") === "city") return null;
+    const hit = lookup(id);
+    return hit ? hit.price : null;
+  }
+
+  function get(url) {
+    return new Promise((resolve) => {
+      Env.net({
+        method: "GET", url, timeout: 20_000,
+        onload: (res) => {
+          let body = null;
+          try { body = JSON.parse(res.responseText); } catch {}
+          resolve({ status: res.status, body });
+        },
+        onerror: () => resolve({ status: 0, body: null }),
+        ontimeout: () => resolve({ status: -1, body: null }),
+      });
+    });
+  }
+
+  async function me() {
+    const acct = Account.state();
+    if (acct.tornId) return String(acct.tornId);
+    if (!Torn.haveKey()) return null;
+    const res = await Torn.verify(Settings.get("torn_key"));
+    return res.ok && res.id ? String(res.id) : null;
+  }
+
+  function unreachable(label, status) {
+    if (status === 0) return "Could not reach " + label + ".";
+    if (status === -1) return label + " took too long to answer.";
+    return label + " could not answer.";
+  }
+
+  async function readTE(who, whoText, key) {
+    const r = await get("https://tornexchange.com/api/prices/" + encodeURIComponent(who)
+      + "?key=" + encodeURIComponent(key));
+    if (r.status === 429) {
+      const secs = Number(r.body && r.body.retry_after) || 60;
+      waitUntil = Date.now() + Math.max(secs, 60) * 1000;
+      throw new Error("TornExchange asked to wait. Prices refresh after that.");
+    }
+    if (r.status === 401) throw new Error("TornExchange did not accept that key.");
+    if (r.status === 400 || r.status === 404) {
+      throw new Error("TornExchange has no price list for " + whoText + ".");
+    }
+    const data = r.body && r.body.data;
+    const rows = Array.isArray(data && data.items) ? data.items : Array.isArray(data) ? data : null;
+    if (r.status !== 200 || !rows) throw new Error(unreachable("TornExchange", r.status));
+    return rows.map((x) => [Number(x.item_id), Number(x.price)]);
+  }
+
+  async function readW3B(who, whoText) {
+    if (!/^\d+$/.test(who)) throw new Error("TornW3B needs a Torn ID, like 1234567.");
+    const r = await get("https://weav3r.dev/api/pricelist/" + who);
+    if (r.status === 403 || r.status === 429) {
+      waitUntil = Date.now() + REFUSED_MS;
+      throw new Error("TornW3B refused the request. Prices refresh later.");
+    }
+    if (r.status === 400 || r.status === 404) {
+      throw new Error("TornW3B has no price list for " + whoText + ".");
+    }
+    if (r.status !== 200 || !Array.isArray(r.body)) throw new Error(unreachable("TornW3B", r.status));
+    return r.body.map((x) => [Number(x.itemId), Number(x.buyPrice)]);
+  }
+
+  async function fetchList(src, who, key) {
+    if (!Env.caps.xhr) throw new Error("This userscript manager cannot reach other sites.");
+    const id = who || await me();
+    if (!id) throw new Error("Add your Torn API key first, or name a trader.");
+    const whoText = who || "you";
+    const rows = src === "te" ? await readTE(id, whoText, key) : await readW3B(id, whoText);
+    const items = {};
+    for (const [itemId, p] of rows) {
+      if (Number.isInteger(itemId) && itemId > 0 && p > 0) items[itemId] = Math.round(p);
+    }
+    if (!Object.keys(items).length) throw new Error("That price list has no prices.");
+    const k = listKey(src, who);
+    return { key: k, at: Date.now(), items, name: list && list.key === k ? list.name : undefined };
+  }
+
+  async function lookupName(who) {
+    if (!/^\d+$/.test(who) || !Torn.haveKey()) return null;
+    try {
+      const res = await Torn.otherBasic(who);
+      return (res && res.profile && res.profile.name) || null;
+    } catch { return null; }
+  }
+
+  async function fillName() {
+    const l = current();
+    if (!l || l.name || nameTried === l.key) return;
+    nameTried = l.key;
+    const name = await lookupName(trader());
+    const now = current();
+    if (!name || !now || now.key !== l.key) return;
+    store(Object.assign({}, now, { name }));
+    Panel.refresh("settings");
+  }
+
+  function changed() {
+    if (Trip.get().active) Panel.flash("Re-plan to use the new prices.");
+    Panel.refresh();
+  }
+
+  function store(next) {
+    list = next;
+    Env.write(LIST_KEY, next);
+  }
+
+  async function link(src, who, key) {
+    if (!SOURCES[src] || busy) return { ok: false, message: null };
+    if (Date.now() < waitUntil) return { ok: false, message: SOURCES[src].label + " asked to wait. Try again later." };
+    if (SOURCES[src].needsKey && !key) return { ok: false, message: "Paste your TornExchange API key." };
+    busy = true;
+    triedAt = Date.now();
+    Panel.refresh("settings");
+    try {
+      const next = await fetchList(src, who, key);
+      Settings.set("te_key", src === "te" ? key : "");
+      Settings.set("price_trader", who);
+      Settings.set("price_source", src);
+      store(next);
+      nameTried = null;
+      fillName();
+      error = null;
+      Env.log.event("price list linked", SOURCES[src].label + ", " + Object.keys(next.items).length + " items");
+      changed();
+      return { ok: true, message: SOURCES[src].label + " linked. " + Fmt.plural(Object.keys(next.items).length, "price") + " read." };
+    } catch (err) {
+      Env.log.warn("price list link failed", err.message);
+      return { ok: false, message: err.message };
+    } finally {
+      busy = false;
+      Panel.refresh("settings");
+    }
+  }
+
+  function unlink() {
+    Settings.set("price_source", "");
+    Settings.set("price_trader", "");
+    Settings.set("te_key", "");
+    store(null);
+    error = null;
+    waitUntil = 0;
+    changed();
+  }
+
+  async function refresh(force) {
+    const src = linked();
+    if (!src || busy || !Env.visible() || needsKey()) return null;
+    fillName();
+    const now = Date.now();
+    if (now < waitUntil) return "wait";
+    const l = current();
+    if (force && now - triedAt < PRESS_GAP_MS) return "recent";
+    if (!force && ((l && now - l.at < FRESH_MS) || now - triedAt < RETRY_MS)) return null;
+    busy = true;
+    triedAt = now;
+    Panel.refresh("settings");
+    try {
+      const next = await fetchList(src, trader(), Settings.get("te_key"));
+      const moved = !l || JSON.stringify(l.items) !== JSON.stringify(next.items);
+      store(next);
+      error = null;
+      if (moved) changed();
+    } catch (err) {
+      error = err.message;
+      Env.log.warn("price list refresh failed", err.message);
+    } finally {
+      busy = false;
+      Panel.refresh("settings");
+    }
+    return null;
+  }
+
+  function remoteLink() {
+    if (linked() !== "te") Settings.set("te_key", "");
+    error = null;
+    triedAt = 0;
+    refresh(false);
+  }
+
+  function setOwn(id, name, value) {
+    const all = Object.assign({}, Settings.get("own_prices"));
+    if (value > 0 && !all[id] && Object.keys(all).length >= Settings.MAX_OWN_PRICES) return false;
+    if (value > 0) all[id] = { price: Math.round(value), name };
+    else delete all[id];
+    if (!Settings.set("own_prices", all)) return false;
+    changed();
+    return true;
+  }
+
+  function clearOwn() {
+    Settings.set("own_prices", {});
+    changed();
+  }
+
+  function state() {
+    const src = linked();
+    const l = current();
+    return {
+      source: src,
+      label: src ? SOURCES[src].label : null,
+      trader: trader(),
+      traderName: (l && l.name) || trader(),
+      count: l ? Object.keys(l.items).length : 0,
+      at: l ? l.at : null,
+      busy,
+      error,
+      needsKey: needsKey(),
+    };
+  }
+
+  const ownList = () => Object.entries(Settings.get("own_prices"))
+    .map(([id, e]) => ({ id: Number(id), name: e.name, price: e.price }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  function start() {
+    refresh(false);
+    setInterval(() => refresh(false), 60_000);
+  }
+
+  return {
+    SOURCES, lookup, listed, own, price, link, unlink, refresh, remoteLink, start, setOwn, clearOwn,
+    state, ownList,
+    label: (src) => (SOURCES[src] ? SOURCES[src].label : null),
+    short: (src) => (SOURCES[src] ? SOURCES[src].short : null),
+  };
+})();
+
 const SettingsSync = (() => {
   "use strict";
 
@@ -1275,7 +1596,8 @@ const SettingsSync = (() => {
 
   const pending = new Set();
   const SEEDED = new Set(["assist_kit", "assist_track", "assist_auto_track", "assist_best_n",
-                          "assist_export", "plan_items", "extra_slots", "extra_type"]);
+                          "assist_export", "plan_items", "extra_slots", "extra_type",
+                          "own_prices", "price_source", "price_trader"]);
   let presetsPending = false;
   let pulledAt = 0;
   let pulling = false;
@@ -2294,7 +2616,7 @@ const Trip = (() => {
                       ? { itemId, name: row.name, cost: row.cost, value: row.value, sell: row.sell }
                       : null);
     if (!entry || !(entry.cost > 0)) return null;
-    const margin = Data.margin(entry.value, entry.sell, entry.cost, Settings.get("sell_to"), entry.name) || 0;
+    const margin = Data.margin(entry.itemId, entry.value, entry.sell, entry.cost) || 0;
     return { id: entry.itemId, name: entry.name, cost: entry.cost, margin };
   }
 
@@ -2427,7 +2749,7 @@ const Trip = (() => {
     if (rt.status !== "abroad") return null;
     const leg = s.legs[i];
     const entry = (rt.shelf || []).find((r) => r.itemId === ref.id);
-    const sell = entry ? Data.unitSell(entry.value, entry.sell, Settings.get("sell_to"), entry.name) : null;
+    const sell = entry ? Data.unitSell(entry.itemId, entry.value, entry.sell) : null;
     const booked = rt.boughtQty > 0 ? boughtItem(i) : null;
     if (!booked) {
       if (ref.id === leg.item_id) {
@@ -2481,7 +2803,7 @@ const Trip = (() => {
     const s = get();
     const leg = s.legs[i];
     const entry = (s.runtime[i].shelf || []).find((row) => row.itemId === hit.itemId);
-    const sell = entry ? Data.unitSell(entry.value, entry.sell, Settings.get("sell_to"), entry.name) : null;
+    const sell = entry ? Data.unitSell(entry.itemId, entry.value, entry.sell) : null;
     if (sell === null) {
       return ask(i, drop, hit.units, hit);
     }
@@ -3711,14 +4033,15 @@ function plannerCore() {
       const city = cfg.sellTo === "city";
       // Fork : bazaar au taux de la catégorie (taux traders Wardogs + 2 points, Car 92 %), pas la décote unique
       const BAZAAR = {"flower": 1.0, "plushie": 1.0, "temporary": 0.97, "drug": 0.97, "alcohol": 0.97, "candy": 0.97, "booster": 0.97, "energy drink": 0.97, "supply pack": 0.97, "tool": 0.92, "material": 0.92, "medical": 0.92, "enhancer": 0.92, "special": 0.92, "artifact": 0.92, "car": 0.92, "defensive": 0.82, "primary": 0.82, "secondary": 0.82, "melee": 0.82, "jewelry": 0.82, "clothing": 0.27, "other": 0.27};
-      const players = it.market_value > 0
-        ? it.market_value * (BAZAAR[(it.type || "").trim().toLowerCase()] ?? 0.27) : null;
+      const players = it.player_price > 0 ? it.player_price
+        : it.market_value > 0
+          ? it.market_value * (BAZAAR[(it.type || "").trim().toLowerCase()] ?? 0.27) : null;
       // Fork : prix de rachat en ville seulement si une boutique de Torn rachète l'objet (Xanax : aucune)
       const RACHAT = ["9mm Uzi", "AK-47", "African Violet", "Afro Comb", "Ambergris Lump", "ArmaLite M-15A4", "Axe", "BT MP9", "Banana Orchid", "Bear Gall", "Bearer Bond", "Bikini", "Blowgun", "Bo Staff", "Bottle of Sake", "Bottle of Tequila", "Bushmaster Carbon 15", "Camel Plushie", "Ceibo Flower", "Chain Whip", "Chamois Plushie", "Cherry Blossom", "Chopsticks", "Claymore Mine", "Claymore Sword", "Cobra Derringer", "Coconut Bra", "Combat Boots", "Combat Gloves", "Combat Helmet", "Combat Pants", "Combat Vest", "Compass", "Counterfeit Manga", "Crazy Straw", "Cricket Bat", "Crocus", "Crossbow", "Dahlia", "Dart Board", "Desert Eagle", "Diamond Bladed Knife", "Diving Gloves", "Edelweiss", "Elephant Statue", "Enfield SA-80", "Ephedrine Powder", "Ergotamine Ampoule", "Fire Hydrant", "Fireworks", "Flail", "Flak Jacket", "Flamethrower", "Flare Gun", "Flash Grenade", "Flexible Body Armor", "Flippers", "Frying Pan", "Grenade", "Guandao", "HEG", "Harpoon", "Heather", "Heckler & Koch SL8", "Hockey Stick", "Hydrochloric Acid", "Ice Pick", "Insulin", "Ithaca 37", "Jackhammer", "Jade Buddha", "Jaguar Plushie", "Kabuki Mask", "Kama", "Katana", "Kevlar Gloves", "Knuckle Dusters", "Kodachi", "Large Suitcase", "Leather Bullwhip", "Lion Plushie", "Liquid Body Armor", "Lorcin 380", "M249 SAW", "Macana", "Mag 7", "Maneki Neko", "Mayan Statue", "Medium Suitcase", "Metal Nunchaku", "Minigun", "Model Space Ship", "Monkey Plushie", "Mountie Hat", "Natural Pearls", "Naval Cutlass", "Nessie Plushie", "Neumune Tablet", "Ninja Claws", "Ninja Star", "Nodding Turtle", "Orchid", "Outer Tactical Vest", "Panda Plushie", "Pangolin Scales", "Paper Weight", "Pele Charm", "Peony", "Proda Sunglasses", "Qsz-92", "Raw Ivory", "Red Fox Plushie", "SIG 552", "SKS Carbine", "Safety Boots", "Safrole Oil", "Sai", "Samurai Sword", "Sensu", "Sextant", "Shark Fin", "Ship in a Bottle", "Small Suitcase", "Smoke Grenade", "Snorkel", "Snowboard", "Soccer Ball", "Spear", "Speedo", "Sports Shades", "Springfield 1911", "Steel Drum", "Stick Grenade", "Stingray Plushie", "Sumo Doll", "Swiss Army Knife", "Tailor's Dummy", "Taser", "Taurus PT92", "Tavor TAR-21", "Tear Gas", "Throwing Knife", "Tiger Bone Powder", "Trench Coat", "Tribulus Omanense", "Trout", "Turtle Shell", "Twin Tiger Hooks", "Type 98 Anti Tank", "Uncut Diamonds", "Vektor CR-21", "WWII Helmet", "Wetsuit", "Whale Meat", "Wolverine Plushie", "Wooden Nunchaku", "Wushu Double Axes", "Yakitori Lantern", "Yucca Plant"];
       const sellPrice = RACHAT.indexOf(it.name) !== -1 ? it.sell_price : 0;
       const value = city ? sellPrice
         : cfg.sellTo === "best" ? Math.max(sellPrice > 0 ? sellPrice : 0, players || 0)
-        : it.market_value;
+        : players;
       if (!value || value <= 0) continue;
       if (cfg.maxCost !== null && it.cost > cfg.maxCost) continue;
       const type = (it.type || "").trim().toLowerCase();
@@ -4040,6 +4363,7 @@ const Plan = (() => {
           quantity: item.quantity,
           market_value: item.market_value,
           sell_price: item.sell_price,
+          player_price: Prices.price(item.item_id),
           in_stock_now: (item.quantity || 0) > 0,
           forecast: forecasts[String(item.item_id)] || null,
         });
@@ -4921,6 +5245,7 @@ const Style = (() => {
 }
 #oracle-panel td button.o-link { display: block; margin-left: auto; font-size: 10px; color: var(--o-dim); }
 #oracle-panel button.o-link:hover { color: var(--o-accent); }
+#oracle-panel button.o-link:disabled { opacity: .45; cursor: default; }
 
 #oracle-panel input[type=text], #oracle-panel input[type=number], #oracle-panel input[type=password], #oracle-panel select {
   font: inherit; padding: 5px 7px; border-radius: 7px;
@@ -5114,6 +5439,28 @@ const Style = (() => {
 #oracle-panel button.o-bell:hover { color: var(--o-accent); }
 #oracle-panel button.o-bell[aria-pressed=true] { color: var(--o-accent); }
 #oracle-panel button.o-bell[aria-pressed=true] svg { fill: currentColor; }
+#oracle-panel button.o-price {
+  appearance: none; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit;
+  cursor: pointer; text-align: inherit; text-decoration: underline dotted var(--o-faint);
+  text-underline-offset: 3px;
+}
+#oracle-panel button.o-price:hover, #oracle-panel button.o-price[aria-expanded=true] { text-decoration-color: var(--o-accent); }
+#oracle-panel .o-src {
+  display: inline-block; margin-left: 4px; padding: 0 3px; border-radius: 4px; vertical-align: 1px;
+  font: 700 9px/13px var(--o-mono); font-style: normal; letter-spacing: .02em;
+  background: var(--o-accent-soft); color: var(--o-accent);
+}
+#oracle-panel .o-src svg { width: 9px; height: 9px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2.6; }
+#oracle-panel tr.o-pedit-row td { background: var(--o-bg-sunk); }
+#oracle-panel .o-pedit {
+  position: sticky; left: 0; max-width: calc(100cqw - 40px);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 4px 0;
+}
+#oracle-panel .o-pedit-q { flex: 1 1 auto; font-size: 12px; }
+#oracle-panel .o-pedit-ctl { display: flex; align-items: center; gap: 6px; }
+#oracle-panel .o-pedit-hint { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: 11px; color: var(--o-dim); }
+#oracle-panel .o-pedit-hint button.o-link { display: inline; margin: 0; font-size: 11px; color: var(--o-accent); }
+#oracle-panel .o-pedit-dot { color: var(--o-faint); }
 #oracle-panel a.o-out { color: var(--o-accent); text-decoration: none; font-weight: 600; }
 #oracle-panel a.o-out:hover { text-decoration: underline; }
 #oracle-panel .o-group > h4 a.o-out { margin-left: 6px; text-transform: none; letter-spacing: 0; }
@@ -5534,8 +5881,30 @@ const Fmt = (() => {
     `<a class="o-out" href="${DISCORD_URL}" target="_blank" rel="noopener">Discord</a>`;
   const linkDiscord = (html) => html.replace(/\bon Discord\b/, "on " + discord());
 
+  function parseMoney(text) {
+    const m = String(text).replace(/[\s,$]/g, "").match(/^(\d+(?:\.\d+)?)([kmb])?$/i);
+    if (!m) return NaN;
+    const mult = { k: 1e3, m: 1e6, b: 1e9 }[(m[2] || "").toLowerCase()] || 1;
+    return Math.round(Number(m[1]) * mult);
+  }
+
+  function moneyInput(input) {
+    input.addEventListener("input", () => {
+      const raw = input.value;
+      if (!/^[\d,]*$/.test(raw)) return;
+      const digits = raw.replace(/,/g, "");
+      const before = raw.slice(0, input.selectionStart).replace(/,/g, "").length;
+      const shown = digits ? Number(digits).toLocaleString("en-US") : "";
+      if (shown === raw) return;
+      input.value = shown;
+      let at = 0;
+      for (let seen = 0; at < shown.length && seen < before; at++) if (shown[at] !== ",") seen++;
+      input.setSelectionRange(at, at);
+    });
+  }
+
   return { discord, linkDiscord, esc, clock, countdown, ago, duration, money, price, count, pct, hitPct, bestLanding,
-           plural, board, restock, tickLive, STALE_SHELF_MS };
+           plural, board, restock, tickLive, parseMoney, moneyInput, STALE_SHELF_MS };
 })();
 
 const Panel = (() => {
@@ -5966,6 +6335,313 @@ const Gate = (() => {
   }
 
   return { account, discord, wire };
+})();
+
+const PriceUI = (() => {
+  "use strict";
+
+  const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+
+  let editing = null;
+  let linking = null;
+  let draft = { who: "", key: "" };
+  let linkError = null;
+  let ownOpen = false;
+
+  const editable = () => Settings.get("sell_to") !== "city";
+  const isEditing = (view, id) => !!editing && editing.view === view && editing.id === id;
+
+  function marketPrice(id, marketValue) {
+    const v = Data.bazaarSell(id, marketValue);
+    return v ? Math.round(v) : null;
+  }
+
+  function marketText() {
+    return "Bazaar rate";
+  }
+
+  function mark(id) {
+    const hit = Prices.lookup(id);
+    if (!hit) return "";
+    return hit.from === "hand"
+      ? '<i class="o-src is-hand" title="Your price">' + PEN + "</i>"
+      : `<i class="o-src" title="${Fmt.esc(Prices.label(hit.from))} price">${Fmt.esc(Prices.short(hit.from))}</i>`;
+  }
+
+  function hit(view, id, name, marketValue, inner) {
+    if (!editable()) return inner;
+    const found = Prices.lookup(id);
+    const sell = found ? found.price : marketPrice(id, marketValue);
+    const from = !found ? marketText().toLowerCase() : found.from === "hand" ? "your price"
+      : Prices.label(found.from);
+    const title = sell ? "Sells for " + Fmt.price(sell) + ", " + from + ". Tap to change."
+      : "Tap to set your price.";
+    return `<button type="button" class="o-price" data-price-id="${id}" data-price-view="${view}"
+      data-price-name="${Fmt.esc(name)}" data-price-mv="${marketValue > 0 ? marketValue : ""}"
+      aria-expanded="${isEditing(view, id)}" title="${Fmt.esc(title)}">${inner}${mark(id)}</button>`;
+  }
+
+  function editor(view, id, name, marketValue) {
+    if (!isEditing(view, id) || !editable()) return "";
+    const own = Prices.own(id);
+    const listed = Prices.listed(id);
+    const market = marketPrice(id, marketValue);
+    const now = own ?? listed ?? market;
+    const src = Prices.state();
+    const fill = (label, v) => v ? `<button type="button" class="o-link" data-pedit-fill="${v}">${
+      Fmt.esc(label)} ${Fmt.esc(Fmt.price(v))}</button>` : "";
+    const hints = [
+      listed && listed !== now ? fill(src.label, listed) : "",
+      market && market !== now ? fill(marketText(), market) : "",
+      src.source ? "" : '<button type="button" class="o-link" data-pedit-act="lists">Link a price list</button>',
+    ].filter(Boolean).join('<span class="o-pedit-dot">·</span>');
+    return `<div class="o-pedit" data-pedit="${id}" data-pedit-view="${view}"
+        data-pedit-name="${Fmt.esc(name)}">
+      <span class="o-pedit-q">Sell <b>${Fmt.esc(name)}</b> for</span>
+      <span class="o-pedit-ctl">
+        <span class="o-unit">$<input type="text" inputmode="numeric" class="o-money" data-pedit-input
+          value="${now ? Fmt.esc(now.toLocaleString("en-US")) : ""}" placeholder="830k"
+          aria-label="Your price for ${Fmt.esc(name)}"></span>
+        <button type="button" class="o-btn is-primary" data-pedit-act="save">Save</button>
+        ${own !== null ? '<button type="button" class="o-btn" data-pedit-act="reset">Reset</button>' : ""}
+        <button type="button" class="o-icon" data-pedit-act="close" aria-label="Close">&times;</button>
+      </span>
+      ${hints ? `<span class="o-pedit-hint">${hints}</span>` : ""}
+    </div>`;
+  }
+
+  function row(view, id, name, marketValue, columns) {
+    const body = editor(view, id, name, marketValue);
+    return body ? `<tr class="o-pedit-row"><td colspan="${columns}">${body}</td></tr>` : "";
+  }
+
+  function focus(view) {
+    const input = Panel.paneFor(view)?.querySelector("[data-pedit-input]");
+    if (!input) return;
+    input.focus();
+    input.select();
+  }
+
+  function close(view) {
+    editing = null;
+    Panel.refresh(view, true);
+  }
+
+  function commit(box, value) {
+    const ok = Prices.setOwn(Number(box.dataset.pedit), box.dataset.peditName, value);
+    if (ok) editing = null;
+    box.querySelector("[data-pedit-input]").blur();
+    Panel.refresh(box.dataset.peditView, true);
+    return ok;
+  }
+
+  function save(box) {
+    const id = Number(box.dataset.pedit);
+    const view = box.dataset.peditView;
+    const value = Fmt.parseMoney(box.querySelector("[data-pedit-input]").value);
+    if (!(value > 0)) {
+      Panel.flash("Enter a price, like 830k.", "warn", view);
+      return;
+    }
+    if (!commit(box, value === Prices.listed(id) ? 0 : value)) {
+      Panel.flash("That is as many prices as you can set by hand. Reset some in Settings.", "warn", view);
+      return;
+    }
+    Panel.flash(box.dataset.peditName + " sells for " + Fmt.price(value) + ".", "", view);
+  }
+
+  function wire(root) {
+    for (const btn of root.querySelectorAll("[data-price-id]")) {
+      btn.addEventListener("click", () => {
+        const view = btn.dataset.priceView;
+        const id = Number(btn.dataset.priceId);
+        editing = isEditing(view, id) ? null : { view, id };
+        Panel.refresh(view, true);
+        if (editing) focus(view);
+      });
+    }
+    for (const box of root.querySelectorAll("[data-pedit]")) {
+      const view = box.dataset.peditView;
+      const input = box.querySelector("[data-pedit-input]");
+      Fmt.moneyInput(input);
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") save(box);
+        else if (e.key === "Escape") close(view);
+      });
+      for (const btn of box.querySelectorAll("[data-pedit-fill]")) {
+        btn.addEventListener("click", () => {
+          input.value = Number(btn.dataset.peditFill).toLocaleString("en-US");
+          input.focus();
+        });
+      }
+      for (const btn of box.querySelectorAll("[data-pedit-act]")) {
+        btn.addEventListener("click", () => {
+          const act = btn.dataset.peditAct;
+          if (act === "save") save(box);
+          else if (act === "close") close(view);
+          else if (act === "reset") commit(box, 0);
+          else if (act === "lists") {
+            editing = null;
+            ViewSettings.reveal("own_prices");
+          }
+        });
+      }
+    }
+  }
+
+  const dot = (tone) => `<span class="o-acct-dot${tone ? " is-" + tone : ""}"></span>`;
+
+  function line(label, help, ctl, cls, top = true) {
+    return `<div class="o-row${cls ? " " + cls : ""}"${top ? ' data-row="own_prices"' : ""}>
+      <span class="o-row-text">
+        <span class="o-row-label">${label}</span>
+        ${help ? `<span class="o-row-help">${help}</span>` : ""}
+      </span>
+      ${ctl ? `<span class="o-row-ctl">${ctl}</span>` : ""}
+    </div>`;
+  }
+
+  function linkForm(src) {
+    const te = src === "te";
+    const busy = Prices.state().busy;
+    return `<div class="o-row is-stack" data-row="own_prices">
+      <span class="o-row-text">
+        <span class="o-row-label">Link ${Fmt.esc(Prices.label(src))}</span>
+        <span class="o-row-help o-keep">${te
+          ? "Your key is on your TornExchange profile page. It stays in this browser and is sent only to TornExchange."
+          : "TornW3B price lists are public, so no key is needed."}
+          Leave the trader empty to read your own list.</span>
+      </span>
+      ${te ? `<input type="password" data-plink="key" value="${Fmt.esc(draft.key)}"
+        placeholder="TornExchange API key" autocomplete="off" spellcheck="false"
+        aria-label="TornExchange API key">` : ""}
+      <input type="text" data-plink="who" value="${Fmt.esc(draft.who)}" spellcheck="false" maxlength="64"
+        placeholder="${te ? "Trader name or ID (empty for you)" : "Trader's Torn ID (empty for you)"}"
+        aria-label="Trader">
+      ${linkError ? `<span class="o-row-help o-keep" data-plink-error role="alert"><span class="warn">${
+        Fmt.esc(linkError)}</span></span>` : ""}
+      <span class="o-acts" style="margin:0">
+        <button type="button" class="o-btn is-primary${busy ? " is-busy" : ""}" data-plink-act="go"
+          ${busy ? "disabled" : ""}>${busy ? '<span class="o-spin" aria-hidden="true"></span>Reading' : "Link"}</button>
+        <button type="button" class="o-btn" data-plink-act="cancel">Cancel</button>
+      </span>
+    </div>`;
+  }
+
+  function linkedRow(s) {
+    if (s.needsKey) {
+      return line(`${dot("warn")} ${Fmt.esc(s.label)} prices`,
+        "Linked on another device. Add your TornExchange key to read the list here.",
+        `<button type="button" class="o-btn" data-plink-src="te">Add key</button>
+         <button type="button" class="o-link" data-plink-act="unlink">Unlink</button>`, "is-wrap");
+    }
+    const help = s.busy ? "Reading the price list…"
+      : s.error ? `<span class="warn">${Fmt.esc(s.error)}</span>`
+        : Fmt.esc(Fmt.plural(s.count, "price") + (s.at ? " · read " + Fmt.ago(Date.now() - s.at) : "")
+          + (s.trader ? " · " + s.traderName + "'s list" : ""));
+    return line(`${dot(s.error ? "warn" : "go")} ${Fmt.esc(s.label)} prices`, help,
+      `<button type="button" class="o-link" data-plink-act="refresh" ${s.busy ? "disabled" : ""}>Refresh</button>
+       <button type="button" class="o-link" data-plink-act="unlink">Unlink</button>`);
+  }
+
+  function ownRows() {
+    const list = Prices.ownList();
+    if (!list.length) return "";
+    const head = `<button type="button" class="o-row o-disclose" data-pown="toggle" aria-expanded="${ownOpen}">
+      <span class="o-row-text"><span class="o-row-label">${dot()} ${Fmt.esc(Fmt.plural(list.length, "price"))}
+        set by hand</span></span></button>`;
+    if (!ownOpen) return head;
+    return head + `<div class="o-subrows">${list.map((e) => line(Fmt.esc(e.name), Fmt.esc(Fmt.price(e.price)),
+      `<button type="button" class="o-link" data-pown-reset="${e.id}">Reset</button>`, "", false)).join("")}
+      <div class="o-acts" style="margin-bottom:6px">
+        <button type="button" class="o-btn" data-pown="reset-all">Reset all</button>
+      </div></div>`;
+  }
+
+  function settingsBlock() {
+    if (!editable()) return "";
+    const s = Prices.state();
+    const top = linking ? linkForm(linking)
+      : s.source ? linkedRow(s)
+        : line("Your sell prices",
+          "Read prices from a TornExchange or TornW3B price list, yours or the trader you sell to. Tap a margin on the Shops tab to set one item.",
+          Object.entries(Prices.SOURCES).map(([src, x]) =>
+            `<button type="button" class="o-btn" data-plink-src="${src}">${Fmt.esc(x.label)}</button>`).join(""),
+          "is-wrap");
+    return top + ownRows();
+  }
+
+  async function submit(el) {
+    const res = await Prices.link(linking, draft.who.trim(), draft.key.trim());
+    linkError = res.ok ? null : res.message;
+    if (res.ok) {
+      linking = null;
+      draft = { who: "", key: "" };
+      if (res.message) Panel.flash(res.message, "", "settings");
+    }
+    Panel.refresh("settings", true);
+    if (!res.ok) el.querySelector('[data-plink="key"], [data-plink="who"]')?.focus();
+  }
+
+  async function refreshNow() {
+    const held = await Prices.refresh(true);
+    const label = Prices.state().label;
+    if (held === "recent") Panel.flash("The " + label + " list was read under a minute ago.", "", "settings");
+    else if (held === "wait") Panel.flash(label + " asked to wait. Try again later.", "warn", "settings");
+  }
+
+  function wireSettings(el) {
+    for (const btn of el.querySelectorAll("[data-plink-src]")) {
+      btn.addEventListener("click", () => {
+        const s = Prices.state();
+        linking = btn.dataset.plinkSrc;
+        linkError = null;
+        draft = { who: linking === s.source ? s.trader : "", key: "" };
+        Panel.refresh("settings", true);
+        el.querySelector("[data-plink]")?.focus();
+      });
+    }
+    for (const input of el.querySelectorAll("[data-plink]")) {
+      input.addEventListener("input", () => {
+        draft[input.dataset.plink] = input.value;
+        if (!linkError) return;
+        linkError = null;
+        el.querySelector("[data-plink-error]")?.remove();
+      });
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(el); });
+    }
+    for (const btn of el.querySelectorAll("[data-plink-act]")) {
+      btn.addEventListener("click", () => {
+        const act = btn.dataset.plinkAct;
+        if (act === "go") submit(el);
+        else if (act === "cancel") { linking = null; linkError = null; Panel.refresh("settings", true); }
+        else if (act === "refresh") refreshNow();
+        else if (act === "unlink") {
+          const s = Prices.state();
+          if (!window.confirm("Unlink " + s.label + " on all your devices?" + (s.source === "te"
+            ? " Your TornExchange key is removed from this browser." : ""))) return;
+          Prices.unlink();
+        }
+      });
+    }
+    for (const btn of el.querySelectorAll("[data-pown]")) {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.pown === "toggle") { ownOpen = !ownOpen; Panel.refresh("settings"); return; }
+        const n = Prices.ownList().length;
+        if (!window.confirm("Reset " + Fmt.plural(n, "price") + " set by hand?")) return;
+        Prices.clearOwn();
+      });
+    }
+    for (const btn of el.querySelectorAll("[data-pown-reset]")) {
+      btn.addEventListener("click", () => {
+        const id = Number(btn.dataset.pownReset);
+        const e = Prices.ownList().find((x) => x.id === id);
+        if (e) Prices.setOwn(id, e.name, 0);
+      });
+    }
+  }
+
+  return { hit, editor, row, wire, settingsBlock, wireSettings };
 })();
 
 const ViewPlan = (() => {
@@ -6765,7 +7441,7 @@ const ViewShops = (() => {
   }
 
   function margin(item) {
-    return Data.margin(item.market_value, item.sell_price, item.cost, Settings.get("sell_to"), item.name);
+    return Data.margin(item.item_id, item.market_value, item.sell_price, item.cost);
   }
 
   function render(el) {
@@ -6934,15 +7610,17 @@ const ViewShops = (() => {
           <span class="o-sub">${Fmt.esc(Fmt.price(item.cost))}</span></td>
         ${data.landAt ? `<td class="num">${yours}</td>` : ""}
         <td class="num o-col-extra">${Fmt.restock(restock, qty, seen, restockUntil(item))}</td>
-        <td class="num o-col-mid">${m === null ? '<span class="muted">—</span>'
-            : `<span class="${m > 0 ? "go" : "muted"} money">${Fmt.esc(Fmt.price(m))}</span>
+        <td class="num o-col-extra">${m === null
+            ? PriceUI.hit("shops", item.item_id, item.name, item.market_value, '<span class="muted">—</span>')
+            : `${PriceUI.hit("shops", item.item_id, item.name, item.market_value,
+                `<span class="${m > 0 ? "go" : "muted"} money">${Fmt.esc(Fmt.price(m))}</span>`)}
                <span class="o-sub">${cap ? Fmt.esc(Fmt.money(m * cap) + " total") : "each"}</span>`}</td>
-        <td>${Fmt.esc(Data.channel(item.market_value, item.sell_price, item.name) || "—")}</td>
+        <td class="o-col-extra">${Fmt.esc(Data.channel(item.item_id, item.market_value, item.sell_price) || "—")}</td>
         <td class="num o-col-extra">${ppm === null ? '<span class="muted">—</span>'
             : `<span class="${ppm > 0 ? "go" : "muted"} money">${Fmt.esc(Fmt.price(ppm))}</span>`}</td>
         ${data.landAt ? ""
           : `<td class="num"${boardTitle}>${bell}${board}</td><td class="num">${land}</td>`}
-      </tr>`;
+      </tr>${PriceUI.row("shops", item.item_id, item.name, item.market_value, columns)}`;
     });
 
     if (moved) Env.write(BELL_KEY, armed);
@@ -6960,8 +7638,8 @@ const ViewShops = (() => {
         ${data.landAt ? `<th class="num" title="Confidence and shelf when your flight lands">
           Land ${Fmt.esc(Fmt.clock(data.landAt))}</th>` : ""}
         <th class="num o-col-extra" title="When the shelf is expected to restock">Restock</th>
-        <th class="num o-col-mid" title="Profit per item">Margin</th>
-        <th title="Best place to sell">Sell</th>
+        <th class="num o-col-extra" title="Profit per item">Margin</th>
+        <th class="o-col-extra" title="Best place to sell">Sell</th>
         <th class="num o-col-extra" title="Profit per minute of flight time">Profit/min</th>
         ${data.landAt ? ""
           : `<th class="num" title="When to leave Torn">Board</th>
@@ -7064,6 +7742,7 @@ const ViewShops = (() => {
   }
 
   function wireBody(body) {
+    PriceUI.wire(body);
     const expand = body.querySelector('[data-act="expand"]');
     if (expand) expand.addEventListener("click", () => { expanded = !expanded; Panel.refresh("shops"); });
     for (const btn of body.querySelectorAll("[data-bell]")) {
@@ -7436,7 +8115,7 @@ const ViewWatches = (() => {
   function ordered(list) {
     const travel = Settings.get("travel_type");
     const rate = (w) => Data.profitPerMinute(
-      Data.margin(w.market_value, w.sell_price, w.cost, Settings.get("sell_to"), w.name), w.country, travel, 1);
+      Data.margin(w.item_id, w.market_value, w.sell_price, w.cost), w.country, travel, 1);
     return list.map((w) => ({ w, r: rate(w) }))
       .sort((a, b) => (a.r === null) - (b.r === null) || (b.r || 0) - (a.r || 0)
         || (a.w.name || "").localeCompare(b.w.name || ""))
@@ -7457,7 +8136,7 @@ const ViewWatches = (() => {
         : null;
       const departAt = f && f.depart_at ? Date.parse(f.depart_at) : fallbackDepart;
       const cap = Settings.get("capacity");
-      const ppm = Data.profitPerMinute(Data.margin(w.market_value, w.sell_price, w.cost, Settings.get("sell_to"), w.name),
+      const ppm = Data.profitPerMinute(Data.margin(w.item_id, w.market_value, w.sell_price, w.cost),
         w.country, Settings.get("travel_type"), cap);
       const boardTitle = departAt && cap && w.cost ? ` title="Take ${Fmt.esc(Fmt.money(cap * w.cost))}"` : "";
       const board = departAt ? Fmt.board(departAt) : '<span class="muted">—</span>';
@@ -7737,6 +8416,19 @@ const ViewItems = (() => {
     wire(el);
   }
 
+  function sellField(r) {
+    if (Settings.get("sell_to") === "city") return "";
+    const it = r.entry.item || {};
+    const id = Number(r.entry.id);
+    const name = it.name || r.entry.name;
+    const mv = it.value && it.value.market_price;
+    const sell = Data.playerSell(id, mv);
+    return `<div class="o-field"><span class="o-field-label">Your sell price</span>
+        <span>${PriceUI.hit("items", id, name, mv,
+          `<span class="money">${Fmt.esc(Fmt.price(sell))}</span>`)}</span></div>
+      ${PriceUI.editor("items", id, name, mv)}`;
+  }
+
   function itemCard(r) {
     const it = r.entry.item || {};
     return `<div class="o-group">
@@ -7745,6 +8437,7 @@ const ViewItems = (() => {
         <span>${Fmt.esc(it.type || "—")}</span></div>
       <div class="o-field"><span class="o-field-label">Market value</span>
         <span class="money">${Fmt.esc(Fmt.price(it.value && it.value.market_price))}</span></div>
+      ${sellField(r)}
       <div class="o-field"><span class="o-field-label">Circulation</span>
         <span>${Fmt.esc(Fmt.count(it.circulation))}</span></div>
     </div>`;
@@ -7770,7 +8463,7 @@ const ViewItems = (() => {
     const capacity = Settings.get("capacity");
 
     const scored = list.map((s) => {
-      const perItem = Data.margin(value.market_price, value.sell_price, s.cost, Settings.get("sell_to"), (r.entry.item || {}).name || r.entry.name);
+      const perItem = Data.margin(Number(r.entry.id), value.market_price, value.sell_price, s.cost);
       return { s, ppm: Data.profitPerMinute(perItem, s.country, travel, capacity) };
     });
 
@@ -7858,6 +8551,7 @@ const ViewItems = (() => {
   }
 
   function wire(el) {
+    PriceUI.wire(el);
     const q = el.querySelector('[data-act="query"]');
     if (q) {
       q.addEventListener("input", () => { query = q.value; });
@@ -7882,14 +8576,10 @@ const ViewSettings = (() => {
 
   const SECTIONS = {
     account: ["Account", "Torn key, Torn Oracle account, Discord"],
-    trips: ["Trips", "Travel method, suitcase, hours, drug cooldown"],
-    buying: ["What to buy", "Countries, categories, price and profit"],
-    forecast: ["Forecast", "How sure a landing must be"],
+    configs: ["Travel configs", "Travel method, suitcase, timing, selling"],
+    filters: ["Travel filters", "Countries, categories, items, price, profit, confidence"],
     alerts: ["Alerts", "Browser and Discord"],
-    stock: ["Share live stock when you're abroad", "Stock and prices of the shop you are in"],
-    display: ["Display", "Minimal view, clock"],
-    share: ["Share settings", "Copy your plan settings or paste someone else's"],
-    presets: ["Presets", "Save your settings under a name and switch between them"],
+    options: ["Options", "Minimal view, clock, stock sharing, presets"],
   };
 
   let openSections = null;
@@ -7907,6 +8597,10 @@ const ViewSettings = (() => {
   const openPicks = new Set();
   let shareText = "";
   let diagText = "";
+  let reportOpen = false;
+  let reportBusy = false;
+  let reportText = "";
+  let reportLinks = "";
 
   const tell = (text, tone) => Panel.flash(text, tone, "settings");
 
@@ -7918,9 +8612,9 @@ const ViewSettings = (() => {
 
   function render(el) {
     initSections();
-    el.innerHTML = Settings.groups().map(groupBlock).join("") + shareBlock() + presetsBlock() + diagnostics();
+    el.innerHTML = Settings.groups().map(groupBlock).join("") + diagnostics();
     wire(el);
-    if (openSections.has("buying") && catalogue === null && !catalogueError) loadCatalogue();
+    if (openSections.has("filters") && catalogue === null && !catalogueError) loadCatalogue();
   }
 
   function groupBlock(group) {
@@ -7930,7 +8624,8 @@ const ViewSettings = (() => {
       .filter((r) => r.group === group && !r.hidden && (!r.showIf || r.showIf()))
       .map(field)
       .join("");
-    const extra = group === "alerts" ? escortLine() : "";
+    const extra = group === "alerts" ? escortLine() : group === "configs" ? PriceUI.settingsBlock()
+      : group === "options" ? shareRows() + presetRows() : "";
     return rows ? section(group, title, hint, rows + extra) : "";
   }
 
@@ -8007,13 +8702,6 @@ const ViewSettings = (() => {
     }
   }
 
-  function parseMoney(text) {
-    const m = String(text).replace(/[\s,$]/g, "").match(/^(\d+(?:\.\d+)?)([kmb])?$/i);
-    if (!m) return NaN;
-    const mult = { k: 1e3, m: 1e6, b: 1e9 }[(m[2] || "").toLowerCase()] || 1;
-    return Math.round(Number(m[1]) * mult);
-  }
-
   async function loadCatalogue() {
     if (catalogueBusy || !Torn.haveKey()) return;
     catalogueBusy = true;
@@ -8073,12 +8761,14 @@ const ViewSettings = (() => {
     afterChange("plan_items");
   }
 
-  function shareBlock() {
-    return section("share", ...SECTIONS.share, `
+  function shareRows() {
+    return `
       <div class="o-row is-stack">
         <span class="o-row-text">
-          <span class="o-row-help">Trips, what to buy, forecast and Assist settings. Your key,
-            account, alerts, travel method, suitcase size and company slots are not included.</span>
+          <span class="o-row-label">Share settings</span>
+          <span class="o-row-help">Copy your travel configs, travel filters and Assist settings, or paste
+            someone else's. Your key, account, alerts, travel method, suitcase size and company slots are
+            not included.</span>
         </span>
         <textarea class="o-share" data-share rows="6" spellcheck="false"
           placeholder="Paste settings here to import them"
@@ -8087,7 +8777,7 @@ const ViewSettings = (() => {
           <button type="button" class="o-btn" data-act="share-export">Copy my settings</button>
           <button type="button" class="o-btn" data-act="share-import">Import</button>
         </span>
-      </div>`);
+      </div>`;
   }
 
   // Fork : liste redessinée à chaque changement de réglage (preset en place, changements non enregistrés)
@@ -8121,19 +8811,20 @@ const ViewSettings = (() => {
     }).join("");
   }
 
-  function presetsBlock() {
-    return section("presets", ...SECTIONS.presets, `
+  function presetRows() {
+    return `
       <div class="o-row is-stack">
         <span class="o-row-text">
-          <span class="o-row-help">A preset holds your trips, what to buy and forecast settings and
-            your Assist tab. Your presets follow you to your other devices.</span>
+          <span class="o-row-label">Presets</span>
+          <span class="o-row-help">Save your travel configs, travel filters and Assist tab under a name and
+            switch between them. Your presets follow you to your other devices.</span>
         </span>
         <div class="o-keyform">
           <input type="text" data-preset maxlength="${Settings.MAX_PRESET_NAME}"
                  placeholder="Preset name" aria-label="Preset name">
           <button type="button" class="o-btn" data-act="preset-save">Save</button>
         </div>
-      </div><div data-fork-presets>${presetList()}</div>`);
+      </div><div data-fork-presets>${presetList()}</div>`;
   }
 
   const dot = (tone) => `<span class="o-acct-dot${tone ? " is-" + tone : ""}"></span>`;
@@ -8286,10 +8977,34 @@ const ViewSettings = (() => {
       <div style="margin-top:6px">${recent}</div>
       ${diagText ? `<textarea class="o-share" data-diag rows="8" readonly spellcheck="false"
         aria-label="Diagnostics">${Fmt.esc(diagText)}</textarea>` : ""}
+      ${reportOpen ? reportForm() : ""}
       <div class="o-acts" style="margin-bottom:10px">
+        ${Oracle.haveToken() && !reportOpen
+          ? '<button type="button" class="o-btn" data-act="report-open">Report a problem</button>' : ""}
         <button type="button" class="o-btn" data-act="copy-diag">Copy diagnostics</button>
         <button type="button" class="o-btn" data-act="reset">Reset everything</button>
       </div>`);
+  }
+
+  function reportForm() {
+    return `<div class="o-row is-stack">
+        <span class="o-row-text">
+          <span class="o-row-label">Report a problem</span>
+          <span class="o-row-help">Sent to the Torn Oracle developer with your diagnostics.
+            Your key and token are not included.</span>
+        </span>
+        <textarea class="o-share" data-report-text rows="5" maxlength="4000" spellcheck="true"
+          placeholder="What happened, and what did you expect?"
+          aria-label="What happened">${Fmt.esc(reportText)}</textarea>
+        <textarea class="o-share" data-report-links rows="2" spellcheck="false"
+          placeholder="Screenshot links, one per line"
+          aria-label="Screenshot links">${Fmt.esc(reportLinks)}</textarea>
+        <span class="o-acts" style="margin:0">
+          <button type="button" class="o-btn is-primary" data-act="report-send" ${reportBusy ? "disabled" : ""}>
+            Send report</button>
+          <button type="button" class="o-btn" data-act="report-cancel">Cancel</button>
+        </span>
+      </div>`;
   }
 
   const LEVELS = { user: "USER", event: "EVENT", info: "INFO", warn: "WARN", error: "ERROR" };
@@ -8350,26 +9065,13 @@ const ViewSettings = (() => {
       "Health",
       JSON.stringify({ torn: t, oracle: o, sync: SettingsSync.state(), tracker: tr, runtime: trip.runtime }, null, 1),
     ].join("\n");
-    return [Settings.get("torn_key"), Settings.get("oracle_token")]
+    return [Settings.get("torn_key"), Settings.get("oracle_token"), Settings.get("te_key")]
       .filter((s) => typeof s === "string" && s.length >= 8)
       .reduce((out, secret) => out.split(secret).join("(hidden)"), text);
   }
 
   function wire(el) {
-    for (const input of el.querySelectorAll("input.o-money")) {
-      input.addEventListener("input", () => {
-        const raw = input.value;
-        if (!/^[\d,]*$/.test(raw)) return;
-        const digits = raw.replace(/,/g, "");
-        const before = raw.slice(0, input.selectionStart).replace(/,/g, "").length;
-        const shown = digits ? Number(digits).toLocaleString("en-US") : "";
-        if (shown === raw) return;
-        input.value = shown;
-        let at = 0;
-        for (let seen = 0; at < shown.length && seen < before; at++) if (shown[at] !== ",") seen++;
-        input.setSelectionRange(at, at);
-      });
-    }
+    for (const input of el.querySelectorAll("input.o-money[data-set]")) Fmt.moneyInput(input);
 
     for (const input of el.querySelectorAll("[data-set]")) {
       const name = input.dataset.set;
@@ -8380,7 +9082,7 @@ const ViewSettings = (() => {
       }
       input.addEventListener(money ? "blur" : "change", () => {
         const value = r.kind === "bool" ? input.checked
-          : money ? parseMoney(input.value)
+          : money ? Fmt.parseMoney(input.value)
             : (r.kind === "int" || r.kind === "number") ? Number(input.value)
               : input.value;
         if (money && value === Settings.get(name)) return;
@@ -8428,18 +9130,24 @@ const ViewSettings = (() => {
 
     const share = el.querySelector("[data-share]");
     if (share) share.addEventListener("input", () => { shareText = share.value; });
+    const rText = el.querySelector("[data-report-text]");
+    if (rText) rText.addEventListener("input", () => { reportText = rText.value; });
+    const rLinks = el.querySelector("[data-report-links]");
+    if (rLinks) rLinks.addEventListener("input", () => { reportLinks = rLinks.value; });
 
     for (const sect of el.querySelectorAll("details[data-sect]")) {
       sect.addEventListener("toggle", () => {
         if (sect.open) openSections.add(sect.dataset.sect);
         else openSections.delete(sect.dataset.sect);
-        if (sect.open && sect.dataset.sect === "buying" && catalogue === null && !catalogueError) loadCatalogue();
+        if (sect.open && sect.dataset.sect === "filters" && catalogue === null && !catalogueError) loadCatalogue();
       });
     }
 
     for (const btn of el.querySelectorAll("[data-act]")) {
       btn.addEventListener("click", () => act(el, btn.dataset.act, btn));
     }
+
+    PriceUI.wireSettings(el);
 
     for (const input of el.querySelectorAll("[data-secret]")) {
       input.addEventListener("keydown", (ev) => {
@@ -8649,6 +9357,38 @@ const ViewSettings = (() => {
         diagText = copied ? "" : report;
         Panel.refresh("settings");
         tell(copied ? "Copied. Paste it into a bug report." : "The report is in the box. Copy it from there.");
+        break;
+      }
+      case "report-open":
+        reportOpen = true;
+        Panel.refresh("settings");
+        break;
+      case "report-cancel":
+        reportOpen = false;
+        Panel.refresh("settings", true);
+        break;
+      case "report-send": {
+        if (reportBusy) return;
+        if (!reportText.trim()) { tell("Describe the problem.", "warn"); return; }
+        reportBusy = true;
+        Panel.refresh("settings", true);
+        try {
+          const res = await Oracle.report({
+            message: reportText,
+            links: reportLinks.split(/\s+/).filter(Boolean),
+            diagnostics: diagReport(),
+            version: Oracle.SCRIPT_VERSION,
+          });
+          reportOpen = false;
+          reportText = "";
+          reportLinks = "";
+          tell("Report #" + res.id + " sent. Thank you.");
+        } catch (err) {
+          tell(err.message, "warn");
+        } finally {
+          reportBusy = false;
+          Panel.refresh("settings", true);
+        }
         break;
       }
       case "reset":
@@ -9237,10 +9977,9 @@ const Assist = (() => {
     bestTried = { code, at: Date.now() };
     try {
       const shop = await Oracle.shop(code);
-      const sellTo = Settings.get("sell_to");
       const refs = (shop.items || [])
         .map((it) => ({ ref: { id: it.item_id, name: it.name },
-                        gain: Data.margin(it.market_value, it.sell_price, it.cost, sellTo, it.name) }))
+                        gain: Data.margin(it.item_id, it.market_value, it.sell_price, it.cost) }))
         .filter((x) => x.gain > 0)
         .sort((a, b) => b.gain - a.gain)
         .slice(0, Settings.MAX_TRACKED)
@@ -10913,6 +11652,7 @@ Env.ready().then(function boot() {
   Panel.startClock();
   Panel.paintHead();
   Panel.badges();
+  Prices.start();
 
   let readForm = () => {};
   Page.watch((next) => { applyMode(next); placePanel(); readForm(); });
@@ -11032,6 +11772,7 @@ Env.ready().then(function boot() {
 
   Bus.on("settings:remote", (names) => {
     if (names.includes("escort_on") || names.includes("post_plan")) Escort.sync({ pressed: true });
+    if (names.includes("price_source") || names.includes("price_trader")) Prices.remoteLink();
     Panel.applyTheme();
     Panel.refresh();
     Assist.paint();

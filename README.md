@@ -9,6 +9,10 @@ Fork of **Torn Oracle: Travel** (author: Ruinbringer, license GPL-3.0-only, [Gre
 
 Torn Oracle's **Sell to** setting still applies: keep it on **Best price** (the default since 2.6.10) to count each item at whichever of the two pays more. The "Sell under market by" setting is hidden, since the category rate replaces it. The Shops tab has a **Sell** column showing the channel used (Bazaar or the name of the shop that buys it back).
 
+Torn Oracle's own sell prices (since 2.6.18: click a margin to type a price, or link a TornExchange or TornW3B price list) still come first: the category rate only replaces the single discount for items without one. A linked price list holds a trader's **buy** prices, not your bazaar's: don't link one if you sell on your bazaar. The price editor suggests the category rate ("Bazaar rate").
+
+**Report a problem** (Settings, Diagnostics) sends the report to Torn Oracle's developer: don't use it for a problem that only the fork has.
+
 ## Export alert
 
 **Export watch** tab: one item, one country, a minimum margin per unit. Every minute, while a Torn page is open, the fork compares the lowest price in Torn (item market and bazaars, the latter through weav3r.dev) with the current buyback price of the foreign shop (a Black Market buys back at its own price, other shops at 75 %). Above the margin: a banner at the top of any Torn page, a notification and a beep. The total margin is based on your suitcase size minus the trip kit (self-hosp item, med-out items, other items). The **Notif.** column turns the banner, notification and beep on or off for each watch; the box in its header checks or unchecks them all (checked only when every watch is). The **Auto add** button, above the table, watches the export advised for the plan's next run (Plan tab, "Take N x item"), with a $5,000 margin. Click a value in the **Alert at** column to change it: Enter or the ✓ button saves it, the watch keeps its place in the table. Code: `export_watch.js`, injected into the fork at build time.
@@ -33,7 +37,7 @@ Torn Oracle's own **Track the best items** box (Assist tab) ranks items with the
 
 ## Presets
 
-Torn Oracle has its own presets since 2.6.9 (**Settings** tab, **Presets** section).
+Torn Oracle has its own presets since 2.6.9 (**Settings** tab, **Options** section since 2.6.19).
 
 The fork marks the preset in use (● and its name in the accent color, the last one loaded or saved) and says when your settings changed since. Load and Update are greyed out on any preset identical to your current settings, since they would change nothing. While a preset is in use, Update is also greyed out on the other presets, so they can't be overwritten with its settings by mistake.
 
@@ -60,6 +64,10 @@ Fork de **Torn Oracle: Travel** (auteur : Ruinbringer, licence GPL-3.0-only, [Gr
 
 Le réglage **Sell to** de Torn Oracle s'applique toujours : le laisser sur **Best price** (valeur par défaut depuis la 2.6.10) pour compter chaque objet au plus payant des deux. Le réglage « Sell under market by » est masqué, remplacé par le taux de la catégorie. L'onglet Shops a une colonne **Sell** qui indique le canal retenu (Bazaar ou le nom de la boutique qui rachète).
 
+Les prix de vente de Torn Oracle (depuis la 2.6.18 : clic sur une marge pour taper un prix, ou liste de prix TornExchange ou TornW3B liée) passent toujours en premier : le taux de la catégorie ne remplace la décote unique que pour les objets qui n'en ont pas. Une liste de prix liée donne les prix d'**achat** d'un trader, pas ceux de ton bazaar : n'en lie pas si tu vends sur ton bazaar. L'éditeur de prix propose le taux de la catégorie (« Bazaar rate »).
+
+**Report a problem** (Settings, Diagnostics) envoie le rapport au développeur de Torn Oracle : ne pas s'en servir pour un problème propre au fork.
+
 ### Alerte d'export
 
 Onglet **Export watch** : un objet, un pays, une marge minimale par unité. Toutes les minutes, tant qu'une page de Torn est ouverte, le fork compare le prix le plus bas à Torn (item market et bazaars, ces derniers via weav3r.dev) au prix de rachat du moment de la boutique étrangère (un Black Market rachète à son prix, les autres boutiques à 75 %). Au-dessus de la marge : bandeau en haut de n'importe quelle page de Torn, notification et bip. La marge totale porte sur la taille de valise moins le trip kit (objet de self-hosp, objets de med-out, autres objets). La colonne **Notif.** active ou coupe le bandeau, la notification et le bip pour chaque surveillance ; la case de son en-tête les coche ou décoche toutes (cochée seulement quand toutes le sont). Le bouton **Auto add**, au-dessus du tableau, surveille l'export conseillé pour la prochaine étape du plan (onglet Plan, « Take N x objet »), avec une marge de 5 000 $. Un clic sur une valeur de la colonne **Alert at** permet de la modifier : Entrée ou le bouton ✓ l'enregistre, la ligne garde sa place dans le tableau. Code : `export_watch.js`, injecté dans le fork à la génération.
@@ -84,7 +92,7 @@ La case native **Track the best items** (onglet Assist) classe les objets avec l
 
 ### Presets
 
-Torn Oracle a ses propres presets depuis la 2.6.9 (onglet **Settings**, section **Presets**).
+Torn Oracle a ses propres presets depuis la 2.6.9 (onglet **Settings**, section **Options** depuis la 2.6.19).
 
 Le fork signale le preset en place (● et nom en couleur, le dernier chargé ou enregistré) et indique si tes réglages ont changé depuis. Load et Update sont grisés sur tout preset identique à tes réglages actuels, puisqu'ils ne changeraient rien. Tant qu'un preset est en place, Update est aussi grisé sur les autres presets, pour ne pas les écraser par erreur avec ses réglages.
 
