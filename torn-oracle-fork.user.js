@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.19-fork
+// @version      2.6.20-fork
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
-// @description  Fork de Torn Oracle: Travel 2.6.19 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
+// @description  Fork de Torn Oracle: Travel 2.6.20 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
 // @author       Ruinbringer
 // @license      GPL-3.0-only
 // @supportURL   https://discord.gg/uCkYscEJzr
@@ -567,6 +567,9 @@ const Settings = (() => {
     { name: "share_stock", group: "options", kind: "bool", def: true,
       label: "Share shop stock",
       help: "Sends the stock and prices of the foreign shop you are viewing to Torn Oracle for restock times. Readings are stored without your name. The account that sent them is kept for 14 days." },
+    { name: "keep_history", group: "options", kind: "bool", def: true, sync: "keep_history",
+      label: "Keep trip history",
+      help: "Saves your finished runs to your Torn Oracle account for one year. The History tab charts them." },
   ];
 
   const MAX_MEDS = 20;
@@ -910,7 +913,7 @@ const Oracle = (() => {
   const HOST = "https://torn-oracle.duckdns.org";
   const PREFIX = "/api/v1";
 
-  const SCRIPT_VERSION = "2.6.19";
+  const SCRIPT_VERSION = "2.6.20";
 
   let backoffUntil = 0;
   let consecutiveFailures = 0;
@@ -1109,6 +1112,9 @@ const Oracle = (() => {
   const planGet = () => get("/plan").then((r) => r.data);
   const planPut = (body) => post("/plan", body).then((r) => r.data);
 
+  const history = (days) => get("/history?days=" + Number(days)).then((r) => r.data);
+  const historyDelete = () => del("/history").then((r) => r.data);
+
   const settingsGet = () => get("/settings").then((r) => r.data);
   const settingsSave = (changes) => post("/settings", changes).then((r) => r.data);
 
@@ -1136,7 +1142,7 @@ const Oracle = (() => {
     watches, addWatch, removeWatch,
     tokensList, tokenCreate, tokenDelete,
     putTrip, clearTrip, heartbeat, shareStock,
-    settingsGet, settingsSave, planGet, planPut,
+    settingsGet, settingsSave, planGet, planPut, history, historyDelete,
     signup, report,
     updateDue: () => updateDue,
   };
@@ -1597,7 +1603,7 @@ const SettingsSync = (() => {
   const pending = new Set();
   const SEEDED = new Set(["assist_kit", "assist_track", "assist_auto_track", "assist_best_n",
                           "assist_export", "plan_items", "extra_slots", "extra_type",
-                          "own_prices", "price_source", "price_trader"]);
+                          "own_prices", "price_source", "price_trader", "keep_history"]);
   let presetsPending = false;
   let pulledAt = 0;
   let pulling = false;
@@ -2253,8 +2259,8 @@ const Trip = (() => {
     now = now || Date.now();
     if (!s.active || !s.endsAt || now < s.endsAt) return false;
     if (s.phase !== "home" && s.phase !== null) return false;
-    return !s.runtime.some((rt) => rt.ambiguous
-      || rt.status === "enroute" || rt.status === "abroad" || rt.status === "returning");
+    return !s.runtime.some((rt) =>
+      rt.status === "enroute" || rt.status === "abroad" || rt.status === "returning");
   }
 
   function flownCount() {
@@ -5461,6 +5467,10 @@ const Style = (() => {
 #oracle-panel .o-pedit-hint { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: 11px; color: var(--o-dim); }
 #oracle-panel .o-pedit-hint button.o-link { display: inline; margin: 0; font-size: 11px; color: var(--o-accent); }
 #oracle-panel .o-pedit-dot { color: var(--o-faint); }
+#oracle-panel .o-pedit-err { flex-basis: 100%; font-size: 11px; color: var(--o-warn); }
+#oracle-panel .o-pedit-err[hidden] { display: none; }
+#oracle-panel button.o-price.is-saved { border-radius: 4px; animation: o-saved 1.4s ease-out; }
+@keyframes o-saved { from { background: var(--o-accent-soft); } to { background: transparent; } }
 #oracle-panel a.o-out { color: var(--o-accent); text-decoration: none; font-weight: 600; }
 #oracle-panel a.o-out:hover { text-decoration: underline; }
 #oracle-panel .o-group > h4 a.o-out { margin-left: 6px; text-transform: none; letter-spacing: 0; }
@@ -5639,6 +5649,97 @@ const Style = (() => {
 @media (prefers-reduced-motion: reduce) {
   #oracle-assist button.oa-go, #oracle-assist .oa-brand::before,
   #oracle-assist button.oa-refresh svg { animation: none !important; }
+}
+
+#oracle-panel .o-hist-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+#oracle-panel .o-hist-dim { font-size: 11px; color: var(--o-faint); white-space: nowrap; }
+#oracle-panel .o-hist-tiles {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px;
+}
+#oracle-panel .o-hist-tile {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  padding: 9px 10px; border: 1px solid var(--o-line); border-radius: var(--o-radius);
+  background: var(--o-bg-sunk);
+}
+#oracle-panel .o-hist-big {
+  font-size: 19px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#oracle-panel .o-hist-sub { font-size: 10px; color: var(--o-dim); }
+#oracle-panel .o-hist-sub.is-go { color: var(--o-go); font-weight: 600; }
+#oracle-panel .o-hist-sub.is-bad { color: var(--o-bad); font-weight: 600; }
+#oracle-panel .o-hist-card {
+  border: 1px solid var(--o-line); border-radius: var(--o-radius); padding: 10px; margin-bottom: 10px;
+}
+#oracle-panel .o-hist-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px;
+}
+#oracle-panel .o-hist-head h4 {
+  margin: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--o-dim);
+}
+#oracle-panel .o-hist-readout {
+  display: flex; align-items: baseline; gap: 8px; min-height: 18px; margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+#oracle-panel .o-hist-readout span:not(.o-hist-dim) { font-weight: 700; color: var(--o-accent); }
+#oracle-panel .o-hist-plot { position: relative; height: 120px; }
+#oracle-panel .o-hist-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#oracle-panel .o-hist-plot rect { fill: var(--o-accent); opacity: .7; transition: opacity .12s; }
+#oracle-panel .o-hist-plot rect.is-neg { fill: var(--o-bad); }
+#oracle-panel .o-hist-plot rect.is-on { opacity: 1; }
+#oracle-panel .o-hist-plot rect.o-hist-hit { fill: transparent; opacity: 1; cursor: pointer; }
+#oracle-panel .o-hist-grid { stroke: var(--o-line); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+#oracle-panel .o-hist-zero { stroke: var(--o-line); vector-effect: non-scaling-stroke; }
+#oracle-panel .o-hist-max {
+  position: absolute; top: 2px; left: 0; font-size: 10px; color: var(--o-faint);
+  background: var(--o-bg); padding-right: 4px; pointer-events: none;
+}
+#oracle-panel .o-hist-axis {
+  display: flex; justify-content: space-between; gap: 6px; margin-top: 4px;
+  font-size: 10px; color: var(--o-faint);
+}
+#oracle-panel .o-hist-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 6px 0;
+  border-bottom: 1px solid var(--o-line);
+}
+#oracle-panel .o-hist-row:last-child { border-bottom: 0; padding-bottom: 0; }
+#oracle-panel .o-hist-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#oracle-panel .o-hist-name .o-flag { width: 15px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+#oracle-panel .o-hist-val { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+#oracle-panel .o-hist-val.is-bad { color: var(--o-bad); }
+#oracle-panel .o-hist-track {
+  grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--o-bg-sunk); overflow: hidden;
+}
+#oracle-panel .o-hist-track i { display: block; height: 100%; border-radius: 2px; background: var(--o-accent); }
+#oracle-panel .o-hist-track i.is-neg { background: var(--o-bad); }
+#oracle-panel .o-hist-run {
+  display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 8px; align-items: baseline;
+  padding: 7px 0; border-bottom: 1px solid var(--o-line);
+}
+#oracle-panel .o-hist-run:last-of-type { border-bottom: 0; }
+#oracle-panel .o-hist-run.is-missed .o-hist-val, #oracle-panel .o-hist-run.is-unconfirmed .o-hist-val { color: var(--o-faint); }
+#oracle-panel .o-hist-run.is-unconfirmed .o-sub { color: var(--o-warn); }
+#oracle-panel .o-hist-when { font-size: 11px; color: var(--o-dim); white-space: nowrap; }
+#oracle-panel button.o-hist-more { margin-top: 6px; font-size: 12px; font-weight: 600; }
+#oracle-panel .o-hist-foot { padding: 0 2px 4px; }
+#oracle-panel .o-hist-foot .o-note { margin: 0 0 6px; }
+#oracle-panel .o-hist-foot button.o-link { font-size: 11px; color: var(--o-dim); }
+#oracle-panel .o-hist-confirm {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 8px 10px; border: 1px solid var(--o-bad); border-radius: var(--o-radius);
+  background: var(--o-bad-soft); font-size: 12px;
+}
+#oracle-panel .o-hist-confirm .o-acts { margin: 0; }
+#oracle-panel button.o-btn.is-danger { background: var(--o-bad); border-color: var(--o-bad); color: #fff; }
+#oracle-panel button.o-btn.is-danger:hover { filter: brightness(1.08); color: #fff; }
+#oracle-panel.o-minimal .o-hist-sub, #oracle-panel.o-minimal .o-hist-foot .o-note { display: none; }
+@container oracle (max-width: 460px) {
+  #oracle-panel .o-hist-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #oracle-panel .o-hist-run { grid-template-columns: 74px minmax(0, 1fr) auto; }
 }
 
 #travel-root.tt-clean-flight [class*="viewport___"], #travel-root.tt-travel-table-hide-plane [class*="viewport___"],
@@ -6001,7 +6102,7 @@ const Panel = (() => {
       bodyEl.appendChild(pane);
     }
 
-    wireTips();
+    wireTips(root);
     if (Oracle.updateDue()) showUpdate();
     paintNews();
     applyCollapsed(Settings.get("collapsed"));
@@ -6040,14 +6141,14 @@ const Panel = (() => {
     if (tipEl) tipEl.hidden = true;
   }
 
-  function showTip(anchor) {
+  function showTip(anchor, host) {
     if (!tipEl) {
       tipEl = document.createElement("div");
       tipEl.id = "oracle-tip";
       tipEl.setAttribute("role", "tooltip");
       document.body.appendChild(tipEl);
     }
-    tipEl.classList.toggle("o-dark", root.classList.contains("o-dark"));
+    tipEl.classList.toggle("o-dark", host.classList.contains("o-dark"));
     tipFor = anchor;
     tipEl.textContent = anchor.dataset.tip;
     tipEl.hidden = false;
@@ -6060,24 +6161,40 @@ const Panel = (() => {
     tipEl.style.top = top + "px";
   }
 
-  function wireTips() {
-    root.addEventListener("pointerover", (ev) => {
-      if (ev.pointerType !== "mouse") return;
-      const el = ev.target.closest && ev.target.closest("[title], [data-tip]");
-      if (!el || !root.contains(el)) { if (tipFor) hideTip(); return; }
-      if (el.hasAttribute("title")) {
-        el.dataset.tip = el.getAttribute("title");
-        if (!el.hasAttribute("aria-label") && !el.textContent.trim()) {
-          el.setAttribute("aria-label", el.dataset.tip);
-        }
-        el.removeAttribute("title");
+  function adoptTitles(node) {
+    if (node.nodeType !== 1) return;
+    const found = node.querySelectorAll("[title]");
+    for (const el of node.hasAttribute("title") ? [node, ...found] : found) {
+      el.dataset.tip = el.getAttribute("title");
+      if (!el.hasAttribute("aria-label") && !el.textContent.trim()) {
+        el.setAttribute("aria-label", el.dataset.tip);
       }
-      if (el !== tipFor && el.dataset.tip) showTip(el);
+      el.removeAttribute("title");
+    }
+  }
+
+  let scrollHides = false;
+
+  function wireTips(host) {
+    adoptTitles(host);
+    new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.type === "attributes") adoptTitles(r.target);
+        else for (const n of r.addedNodes) adoptTitles(n);
+      }
+    }).observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: ["title"] });
+    host.addEventListener("pointerover", (ev) => {
+      if (ev.pointerType !== "mouse") return;
+      const el = ev.target.closest && ev.target.closest("[data-tip]");
+      if (!el || !host.contains(el)) { if (tipFor) hideTip(); return; }
+      if (el !== tipFor) showTip(el, host);
     });
-    root.addEventListener("pointerout", (ev) => {
+    host.addEventListener("pointerout", (ev) => {
       if (tipFor && !tipFor.contains(ev.relatedTarget)) hideTip();
     });
-    root.addEventListener("pointerdown", hideTip);
+    host.addEventListener("pointerdown", hideTip);
+    if (scrollHides) return;
+    scrollHides = true;
     window.addEventListener("scroll", hideTip, { passive: true, capture: true });
   }
 
@@ -6163,8 +6280,10 @@ const Panel = (() => {
     if (!force && typingIn(pane)) { pendingRender = true; return; }
     pendingRender = false;
     hideTip();
+    const across = [...pane.querySelectorAll(".o-scroll")].map((el) => el.scrollLeft);
     try { current.render(pane); }
     catch (e) { Env.log.error("render " + current.id + " failed", e); }
+    pane.querySelectorAll(".o-scroll").forEach((el, i) => { if (across[i]) el.scrollLeft = across[i]; });
   }
 
   function refresh(id, force) {
@@ -6302,7 +6421,7 @@ const Panel = (() => {
 
   return {
     register, build, show, refresh, badges, paintHead, startClock,
-    applyTheme, applyCollapsed, element, paneFor, fetchData, flash,
+    applyTheme, applyCollapsed, element, paneFor, fetchData, flash, tips: wireTips,
     headline, showUpdate, paintNews,
   };
 })();
@@ -6343,6 +6462,7 @@ const PriceUI = (() => {
   const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 
   let editing = null;
+  let saved = null;
   let linking = null;
   let draft = { who: "", key: "" };
   let linkError = null;
@@ -6376,7 +6496,8 @@ const PriceUI = (() => {
       : Prices.label(found.from);
     const title = sell ? "Sells for " + Fmt.price(sell) + ", " + from + ". Tap to change."
       : "Tap to set your price.";
-    return `<button type="button" class="o-price" data-price-id="${id}" data-price-view="${view}"
+    const done = saved && saved.view === view && saved.id === id ? " is-saved" : "";
+    return `<button type="button" class="o-price${done}" data-price-id="${id}" data-price-view="${view}"
       data-price-name="${Fmt.esc(name)}" data-price-mv="${marketValue > 0 ? marketValue : ""}"
       aria-expanded="${isEditing(view, id)}" title="${Fmt.esc(title)}">${inner}${mark(id)}</button>`;
   }
@@ -6393,19 +6514,21 @@ const PriceUI = (() => {
     const hints = [
       listed && listed !== now ? fill(src.label, listed) : "",
       market && market !== now ? fill(marketText(), market) : "",
-      src.source ? "" : '<button type="button" class="o-link" data-pedit-act="lists">Link a price list</button>',
+      src.needsKey ? `<button type="button" class="o-link" data-pedit-act="lists">Add your ${Fmt.esc(src.label)} key</button>`
+        : src.source ? "" : '<button type="button" class="o-link" data-pedit-act="lists">Link a price list</button>',
     ].filter(Boolean).join('<span class="o-pedit-dot">·</span>');
     return `<div class="o-pedit" data-pedit="${id}" data-pedit-view="${view}"
         data-pedit-name="${Fmt.esc(name)}">
       <span class="o-pedit-q">Sell <b>${Fmt.esc(name)}</b> for</span>
       <span class="o-pedit-ctl">
-        <span class="o-unit">$<input type="text" inputmode="numeric" class="o-money" data-pedit-input
+        <span class="o-unit">$<input type="text" inputmode="numeric" enterkeyhint="done" class="o-money" data-pedit-input
           value="${now ? Fmt.esc(now.toLocaleString("en-US")) : ""}" placeholder="830k"
           aria-label="Your price for ${Fmt.esc(name)}"></span>
         <button type="button" class="o-btn is-primary" data-pedit-act="save">Save</button>
         ${own !== null ? '<button type="button" class="o-btn" data-pedit-act="reset">Reset</button>' : ""}
         <button type="button" class="o-icon" data-pedit-act="close" aria-label="Close">&times;</button>
       </span>
+      <span class="o-pedit-err" role="alert" hidden></span>
       ${hints ? `<span class="o-pedit-hint">${hints}</span>` : ""}
     </div>`;
   }
@@ -6427,27 +6550,32 @@ const PriceUI = (() => {
     Panel.refresh(view, true);
   }
 
+  function problem(box, text) {
+    const err = box.querySelector(".o-pedit-err");
+    err.textContent = text;
+    err.hidden = false;
+    box.querySelector("[data-pedit-input]").focus();
+  }
+
   function commit(box, value) {
-    const ok = Prices.setOwn(Number(box.dataset.pedit), box.dataset.peditName, value);
-    if (ok) editing = null;
+    const id = Number(box.dataset.pedit);
+    const view = box.dataset.peditView;
+    if (!Prices.setOwn(id, box.dataset.peditName, value)) return false;
+    editing = null;
+    saved = { view, id };
+    setTimeout(() => { if (saved && saved.view === view && saved.id === id) saved = null; }, 1500);
     box.querySelector("[data-pedit-input]").blur();
-    Panel.refresh(box.dataset.peditView, true);
-    return ok;
+    Panel.refresh(view, true);
+    return true;
   }
 
   function save(box) {
     const id = Number(box.dataset.pedit);
-    const view = box.dataset.peditView;
     const value = Fmt.parseMoney(box.querySelector("[data-pedit-input]").value);
-    if (!(value > 0)) {
-      Panel.flash("Enter a price, like 830k.", "warn", view);
-      return;
-    }
+    if (!(value > 0)) { problem(box, "Enter a price, like 830k."); return; }
     if (!commit(box, value === Prices.listed(id) ? 0 : value)) {
-      Panel.flash("That is as many prices as you can set by hand. Reset some in Settings.", "warn", view);
-      return;
+      problem(box, "That is as many prices as you can set by hand. Reset some in Settings.");
     }
-    Panel.flash(box.dataset.peditName + " sells for " + Fmt.price(value) + ".", "", view);
   }
 
   function wire(root) {
@@ -6464,6 +6592,7 @@ const PriceUI = (() => {
       const view = box.dataset.peditView;
       const input = box.querySelector("[data-pedit-input]");
       Fmt.moneyInput(input);
+      input.addEventListener("input", () => { box.querySelector(".o-pedit-err").hidden = true; });
       input.addEventListener("keydown", (e) => {
         if (e.key === "Enter") save(box);
         else if (e.key === "Escape") close(view);
@@ -8579,7 +8708,7 @@ const ViewSettings = (() => {
     configs: ["Travel configs", "Travel method, suitcase, timing, selling"],
     filters: ["Travel filters", "Countries, categories, items, price, profit, confidence"],
     alerts: ["Alerts", "Browser and Discord"],
-    options: ["Options", "Minimal view, clock, stock sharing, presets"],
+    options: ["Options", "Minimal view, clock, stock sharing, trip history, presets"],
   };
 
   let openSections = null;
@@ -10514,6 +10643,7 @@ const Assist = (() => {
       Page.refreshTorn();
     });
     refresh.addEventListener("animationend", () => refresh.classList.remove("is-spin"));
+    Panel.tips(bar);
     return bar;
   }
 
@@ -10914,6 +11044,328 @@ const ViewAssist = (() => {
   }
 
   return { id: "assist", label: "Assist", render };
+})();
+
+const ViewHistory = (() => {
+  "use strict";
+
+  const RANGES = [[7, "7 days"], [30, "30 days"], [90, "90 days"], [365, "1 year"]];
+  const RANGE_KEY = "history_range";
+  const TTL_MS = 5 * 60_000;
+  const RECENT_SHOWN = 8;
+  const WEEKLY_AFTER = 90;
+  const SETTLE_MS = 10_000;
+  const MIN_BARS = 7;
+
+  const cache = {};
+  let range = RANGES.some(([d]) => d === Env.read(RANGE_KEY, 30)) ? Env.read(RANGE_KEY, 30) : 30;
+  let loading = false;
+  let error = null;
+  let allRecent = false;
+  let confirming = false;
+  let deleting = false;
+  let waiting = false;
+
+  const tell = (text, tone) => Panel.flash(text, tone, "history");
+  const repaint = () => Panel.refresh("history");
+  const fresh = (entry) => entry && Date.now() - entry.at < TTL_MS;
+
+  function whenVisible() {
+    if (waiting) return;
+    waiting = true;
+    const go = () => {
+      if (!Env.visible()) return;
+      document.removeEventListener("visibilitychange", go);
+      waiting = false;
+      repaint();
+    };
+    document.addEventListener("visibilitychange", go);
+  }
+
+  async function load(force) {
+    if (!Oracle.haveToken() || loading) return;
+    if (!force && fresh(cache[range])) return;
+    if (!force && !Env.visible()) { whenVisible(); return; }
+    const want = range;
+    loading = true;
+    error = null;
+    repaint();
+    try {
+      cache[want] = { at: Date.now(), data: await Oracle.history(want) };
+    } catch (err) {
+      error = err.message;
+    } finally {
+      loading = false;
+      repaint();
+    }
+  }
+
+  function stale() {
+    const soon = Date.now() - TTL_MS + SETTLE_MS;
+    for (const entry of Object.values(cache)) entry.at = Math.min(entry.at, soon);
+  }
+
+  const dayLabel = (iso) => new Date(iso + "T00:00:00Z")
+    .toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" });
+
+  function whenLabel(ms) {
+    const d = new Date(ms);
+    const today = new Date();
+    const yesterday = new Date(today.getTime() - 86_400_000);
+    const same = (a, b) => a.toDateString() === b.toDateString();
+    const day = same(d, today) ? "Today" : same(d, yesterday) ? "Yesterday"
+      : d.toLocaleDateString([], { weekday: "short" });
+    return day + " " + Fmt.clock(ms);
+  }
+
+  function buckets(data) {
+    const all = data.by_day || [];
+    const first = data.first_at ? new Date(data.first_at).toISOString().slice(0, 10) : null;
+    const start = first ? all.findIndex((d) => d.day >= first) : 0;
+    const days = all.slice(Math.max(0, Math.min(start < 0 ? 0 : start, all.length - MIN_BARS)));
+    if (data.days <= WEEKLY_AFTER) {
+      return days.map((d) => ({ label: dayLabel(d.day), profit: d.profit, legs: d.legs }));
+    }
+    const out = [];
+    for (let end = days.length; end > 0; end -= 7) {
+      const chunk = days.slice(Math.max(0, end - 7), end);
+      out.unshift({
+        label: "Week of " + dayLabel(chunk[0].day),
+        profit: chunk.reduce((n, d) => n + d.profit, 0),
+        legs: chunk.reduce((n, d) => n + d.legs, 0),
+      });
+    }
+    return out;
+  }
+
+  const runs = (n) => n + (n === 1 ? " run" : " runs");
+
+  function readout(b) {
+    return `<b>${Fmt.esc(b.label)}</b><span>${Fmt.money(b.profit)}</span>`
+      + `<span class="o-hist-dim">${runs(b.legs)}</span>`;
+  }
+
+  function chart(data) {
+    const bars = buckets(data);
+    const top = Math.max(0, ...bars.map((b) => b.profit));
+    const low = Math.min(0, ...bars.map((b) => b.profit));
+    const span = top - low || 1;
+    const W = 600, H = 120;
+    const zero = H * top / span;
+    const slot = W / bars.length;
+    const gap = Math.min(4, slot * 0.25);
+    const lastRun = bars.map((b) => b.legs > 0).lastIndexOf(true);
+    const focus = lastRun < 0 ? bars.length - 1 : lastRun;
+    const rects = bars.map((b, i) => {
+      if (!b.profit) return "";
+      const h = Math.max(1.5, Math.abs(b.profit) / span * H);
+      const y = b.profit > 0 ? zero - h : zero;
+      const cls = [b.profit < 0 ? "is-neg" : "", i === focus ? "is-on" : ""].filter(Boolean).join(" ");
+      return `<rect class="${cls}" data-i="${i}" x="${(i * slot + gap / 2).toFixed(2)}"
+        y="${y.toFixed(2)}" width="${(slot - gap).toFixed(2)}" height="${h.toFixed(2)}" rx="1.5"/>`;
+    }).join("");
+    const hits = bars.map((b, i) => `<rect class="o-hist-hit" data-i="${i}" x="${(i * slot).toFixed(2)}"
+      y="0" width="${slot.toFixed(2)}" height="${H}"/>`).join("");
+    const mid = bars[Math.floor((bars.length - 1) / 2)];
+    return `<section class="o-hist-card">
+      <div class="o-hist-head"><h4>Profit per ${data.days > WEEKLY_AFTER ? "week" : "day"}</h4>
+        <span class="o-hist-dim">Torn time</span></div>
+      <div class="o-hist-readout" aria-live="polite">${readout(bars[focus])}</div>
+      <div class="o-hist-plot">
+        <span class="o-hist-max">${Fmt.money(top)}</span>
+        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"
+          aria-label="Profit per ${data.days > WEEKLY_AFTER ? "week" : "day"}">
+          <line class="o-hist-grid" x1="0" x2="${W}" y1="0.5" y2="0.5"/>
+          <line class="o-hist-zero" x1="0" x2="${W}" y1="${zero.toFixed(2)}" y2="${zero.toFixed(2)}"/>
+          ${rects}${hits}
+        </svg>
+      </div>
+      <div class="o-hist-axis"><span>${Fmt.esc(bars[0].label)}</span>
+        <span>${Fmt.esc(mid.label)}</span><span>${Fmt.esc(bars[bars.length - 1].label)}</span></div>
+    </section>`;
+  }
+
+  function tile(label, value, sub, tone) {
+    return `<div class="o-hist-tile">
+      <span class="o-cap">${label}</span>
+      <b class="o-hist-big">${value}</b>
+      <span class="o-hist-sub${tone ? " is-" + tone : ""}">${sub || "&nbsp;"}</span>
+    </div>`;
+  }
+
+  function tiles(data) {
+    const t = data.totals;
+    let change = null, tone = "";
+    if (t.prev_profit !== null && t.prev_profit !== undefined && t.prev_profit !== 0) {
+      const pct = Math.round((t.profit - t.prev_profit) / Math.abs(t.prev_profit) * 100);
+      tone = pct >= 0 ? "go" : "bad";
+      change = (pct >= 0 ? "Up " : "Down ") + Math.abs(pct) + "% on the "
+        + (data.days === 7 ? "week" : data.days + " days") + " before";
+    }
+    const misses = [t.missed ? t.missed + " missed" : null,
+                    t.unconfirmed ? t.unconfirmed + " to confirm" : null].filter(Boolean);
+    const filled = data.catch.planned ? Math.round(data.catch.bought / data.catch.planned * 100) : null;
+    return `<div class="o-hist-tiles">
+      ${tile("Profit", Fmt.money(t.profit), change || "Spent " + Fmt.money(t.spend), tone)}
+      ${tile("Runs", String(t.legs), misses.join(", ") || "None missed")}
+      ${tile("Per flight hour", t.per_hour === null ? "—" : Fmt.money(t.per_hour),
+             t.air_ms ? Fmt.duration(t.air_ms) + " in the air" : "")}
+      ${tile("Bag filled", filled === null ? "—" : filled + "%",
+             t.units.toLocaleString() + " items bought")}
+    </div>`;
+  }
+
+  function bars(title, rows, label, sub) {
+    if (!rows.length) return "";
+    const top = Math.max(1, ...rows.map((r) => Math.abs(r.profit)));
+    return `<section class="o-hist-card">
+      <div class="o-hist-head"><h4>${title}</h4></div>
+      ${rows.map((r) => `<div class="o-hist-row">
+        <span class="o-hist-name">${label(r)}<span class="o-sub">${sub(r)}</span></span>
+        <b class="o-hist-val${r.profit < 0 ? " is-bad" : ""}">${Fmt.money(r.profit)}</b>
+        <span class="o-hist-track"><i class="${r.profit < 0 ? "is-neg" : ""}"
+          style="width:${Math.max(2, Math.abs(r.profit) / top * 100).toFixed(1)}%"></i></span>
+      </div>`).join("")}
+    </section>`;
+  }
+
+  function recent(data) {
+    const list = data.recent || [];
+    if (!list.length) return "";
+    const shown = allRecent ? list : list.slice(0, RECENT_SHOWN);
+    const what = (r) => r.status === "unconfirmed" ? "Not confirmed"
+      : r.items.length ? r.items.map((i) => i.units + " " + Fmt.esc(i.name)).join(" + ")
+        : "Nothing bought";
+    return `<section class="o-hist-card">
+      <div class="o-hist-head"><h4>Last 7 days</h4>
+        <span class="o-hist-dim">${runs(list.length)}</span></div>
+      ${shown.map((r) => `<div class="o-hist-run${r.status === "done" ? "" : " is-" + r.status}">
+        <span class="o-hist-when">${Fmt.esc(whenLabel(r.home_at))}</span>
+        <span class="o-hist-name">${Flags.place(r.country)}<span class="o-sub">${what(r)}</span></span>
+        <b class="o-hist-val">${r.status === "unconfirmed" ? "—" : Fmt.money(r.profit)}</b>
+      </div>`).join("")}
+      ${list.length > RECENT_SHOWN ? `<button type="button" class="o-link o-hist-more" data-act="more">${
+        allRecent ? "Show fewer" : "Show all " + list.length}</button>` : ""}
+    </section>`;
+  }
+
+  function foot(data) {
+    const since = data.first_at
+      ? "Saved since " + new Date(data.first_at).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) + ". "
+      : "";
+    const ask = !data.first_at ? "" : confirming
+      ? `<div class="o-hist-confirm"><span>Delete every saved run? This cannot be undone.</span>
+          <span class="o-acts"><button type="button" class="o-btn is-danger" data-act="delete-yes"
+            ${deleting ? "disabled" : ""}>${deleting ? '<span class="o-spin" aria-hidden="true"></span>Deleting' : "Delete"}</button>
+          <button type="button" class="o-btn" data-act="delete-no" ${deleting ? "disabled" : ""}>Cancel</button></span></div>`
+      : '<button type="button" class="o-link" data-act="delete">Delete trip history</button>';
+    return `<div class="o-hist-foot"><p class="o-note">${since}Profit is the margin expected when you bought.
+      Runs are kept for one year.</p>${ask}</div>`;
+  }
+
+  function empty(text, retry) {
+    return `<div class="o-empty"><p>${text}</p>${retry
+      ? '<button type="button" class="o-btn" data-act="retry">Try again</button>' : ""}</div>`;
+  }
+
+  function body() {
+    if (!Oracle.haveToken()) return empty("Trip history needs a Torn Oracle account. Set one up in Settings.");
+    const entry = cache[range];
+    if (!entry) {
+      return error ? empty(Fmt.esc(error), true)
+        : empty('<span class="o-spin" aria-hidden="true"></span>Loading your runs');
+    }
+    const data = entry.data;
+    if (!data.totals.legs) {
+      const off = data.keep === false;
+      return empty(off ? "Trip history is off. Turn on Keep trip history in Settings, Options."
+        : data.first_at ? "No runs in this period."
+          : "No runs saved yet. Each run you fly with a plan shows up here once you are back in Torn.")
+        + foot(data);
+    }
+    return tiles(data) + chart(data)
+      + bars("By country", data.by_country, (r) => Flags.place(r.country),
+             (r) => runs(r.legs) + ", " + r.units.toLocaleString() + " items")
+      + bars("Top items", data.by_item, (r) => Fmt.esc(r.name),
+             (r) => r.units.toLocaleString() + " bought")
+      + recent(data) + foot(data)
+      + (data.keep === false ? '<p class="o-note is-warn">Trip history is off. New runs are not saved.</p>' : "");
+  }
+
+  function top() {
+    const entry = cache[range];
+    const status = loading && entry ? '<span class="o-spin" aria-hidden="true"></span>Updating'
+      : entry ? "Updated " + Fmt.ago(Date.now() - entry.at) : "";
+    return `<div class="o-hist-top">
+      <div class="o-chips" role="tablist">${RANGES.map(([d, label]) => `<button type="button"
+        class="o-chip${d === range ? " is-on" : ""}" role="tab" aria-selected="${d === range}"
+        data-range="${d}">${label}</button>`).join("")}</div>
+      <span class="o-hist-dim">${status}</span>
+    </div>`;
+  }
+
+  function wireChart(el) {
+    const plot = el.querySelector(".o-hist-plot");
+    const out = el.querySelector(".o-hist-readout");
+    const entry = cache[range];
+    if (!plot || !out || !entry) return;
+    const list = buckets(entry.data);
+    const pick = (ev) => {
+      const i = ev.target && ev.target.dataset ? Number(ev.target.dataset.i) : NaN;
+      if (!Number.isInteger(i) || !list[i]) return;
+      out.innerHTML = readout(list[i]);
+      for (const r of plot.querySelectorAll("rect.is-on")) r.classList.remove("is-on");
+      const bar = plot.querySelector('rect:not(.o-hist-hit)[data-i="' + i + '"]');
+      if (bar) bar.classList.add("is-on");
+    };
+    plot.addEventListener("pointerover", pick);
+    plot.addEventListener("click", pick);
+  }
+
+  async function remove() {
+    deleting = true;
+    repaint();
+    try {
+      await Oracle.historyDelete();
+      for (const k of Object.keys(cache)) delete cache[k];
+      confirming = false;
+      tell("Trip history deleted.");
+      load(true);
+    } catch (err) {
+      tell(err.message, "bad");
+    } finally {
+      deleting = false;
+      repaint();
+    }
+  }
+
+  function render(el) {
+    if (!fresh(cache[range]) && !loading && !error) setTimeout(() => load(false), 0);
+    el.innerHTML = `<div class="o-hist">${top()}${body()}</div>`;
+    for (const btn of el.querySelectorAll("[data-range]")) {
+      btn.addEventListener("click", () => {
+        range = Number(btn.dataset.range);
+        Env.write(RANGE_KEY, range);
+        error = null;
+        allRecent = false;
+        repaint();
+        load(false);
+      });
+    }
+    const on = (act, fn) => {
+      const btn = el.querySelector('[data-act="' + act + '"]');
+      if (btn) btn.addEventListener("click", fn);
+    };
+    on("retry", () => load(true));
+    on("more", () => { allRecent = !allRecent; repaint(); });
+    on("delete", () => { confirming = true; repaint(); });
+    on("delete-no", () => { confirming = false; repaint(); });
+    on("delete-yes", remove);
+    wireChart(el);
+  }
+
+  return { id: "history", label: "History", render, refresh: (force) => load(force),
+           refreshEvery: 60_000, stale };
 })();
 
 const News = (() => {
@@ -11626,6 +12078,7 @@ Env.ready().then(function boot() {
   Panel.register(ViewWatches);
   Panel.register(ViewMuseum);
   Panel.register(ViewAssist);
+  Panel.register(ViewHistory);
   Panel.register(ViewNews);
   Panel.register(ViewSettings);
 
@@ -11715,6 +12168,7 @@ Env.ready().then(function boot() {
 
     for (const ev of result.events || []) {
       if (ev.kind === "home") {
+        ViewHistory.stale();
         Plan.replanTail("a run finished");
       } else if (ev.kind === "departed" && ev.offPlan) {
         Env.log.info("Off-plan flight noted. Re-plan happens when you are home.");
