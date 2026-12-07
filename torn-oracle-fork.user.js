@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.20-fork
+// @version      2.6.21-fork
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
-// @description  Fork de Torn Oracle: Travel 2.6.20 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
+// @description  Fork de Torn Oracle: Travel 2.6.21 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
 // @author       Ruinbringer
 // @license      GPL-3.0-only
 // @supportURL   https://discord.gg/uCkYscEJzr
@@ -913,7 +913,7 @@ const Oracle = (() => {
   const HOST = "https://torn-oracle.duckdns.org";
   const PREFIX = "/api/v1";
 
-  const SCRIPT_VERSION = "2.6.20";
+  const SCRIPT_VERSION = "2.6.21";
 
   let backoffUntil = 0;
   let consecutiveFailures = 0;
@@ -1049,7 +1049,7 @@ const Oracle = (() => {
 
   const get = (path) => request("GET", path);
   const post = (path, body) => request("POST", path, body || {});
-  const del = (path) => request("DELETE", path);
+  const del = (path, body) => request("DELETE", path, body);
 
   const me = () => get("/me").then((r) => r.data);
 
@@ -1103,7 +1103,7 @@ const Oracle = (() => {
   const tokenDelete = (id) => del("/tokens/" + Number(id)).then((r) => r.data);
 
   const putTrip = (body) => post("/trip", body).then((r) => r.data);
-  const clearTrip = () => del("/trip").then((r) => r.data);
+  const clearTrip = (body) => del("/trip", body).then((r) => r.data);
 
   const heartbeat = (body) => post("/trip/heartbeat", body).then((r) => r.data);
 
@@ -1114,6 +1114,7 @@ const Oracle = (() => {
 
   const history = (days) => get("/history?days=" + Number(days)).then((r) => r.data);
   const historyDelete = () => del("/history").then((r) => r.data);
+  const historyRun = (run) => post("/history/run", run).then((r) => r.data);
 
   const settingsGet = () => get("/settings").then((r) => r.data);
   const settingsSave = (changes) => post("/settings", changes).then((r) => r.data);
@@ -1142,7 +1143,7 @@ const Oracle = (() => {
     watches, addWatch, removeWatch,
     tokensList, tokenCreate, tokenDelete,
     putTrip, clearTrip, heartbeat, shareStock,
-    settingsGet, settingsSave, planGet, planPut, history, historyDelete,
+    settingsGet, settingsSave, planGet, planPut, history, historyDelete, historyRun,
     signup, report,
     updateDue: () => updateDue,
   };
@@ -2135,6 +2136,12 @@ const Trip = (() => {
 
   const LANDING_BUFFER_MS = 2 * 60_000;
 
+  const NONE = -1;
+  const FREE = -2;
+  const OUTBOX_KEY = "run_outbox";
+  const MAX_OUTBOX = 50;
+  const MAX_RUN_MS = 12 * 3600_000;
+
   let state = null;
 
   let revision = 0;
@@ -2156,10 +2163,12 @@ const Trip = (() => {
       preserved: 0,
       endsAt: null,
       offPlan: null,
+      free: null,
       journal: [],
       planNote: null,
       createdAt: 0,
       shapedAt: 0,
+      summary: null,
     };
   }
 
@@ -2182,6 +2191,7 @@ const Trip = (() => {
       rebaseAt: null,
       shelf: null,
       extra: [],
+      walletBooks: [],
     };
   }
 
@@ -2190,9 +2200,9 @@ const Trip = (() => {
     if (stored && stored.__v === VERSION && Array.isArray(stored.legs)) {
       state = Object.assign(blank(), stored);
       const last = state.legs.length ? state.legs[state.legs.length - 1].home_again : 0;
-      if (state.active && last && Date.now() - last > 12 * 3600_000) {
-        Env.log.info("Discarded a plan whose last run ended over 12 hours ago.");
-        state = blank();
+      if (state.active && last && Date.now() - last > MAX_RUN_MS) {
+        Env.log.info("Ended a plan whose last run was over 12 hours ago.");
+        stop("The plan's time ran out.");
       }
     } else {
       state = blank();
@@ -2282,6 +2292,7 @@ const Trip = (() => {
     s.createdAt = Date.now();
     s.shapedAt = s.createdAt;
     s.preserved = 0;
+    s.summary = null;
     revision += 1;
     save();
     journal("plan", legs.length + (legs.length === 1 ? " run planned" : " runs planned"));
@@ -2308,9 +2319,36 @@ const Trip = (() => {
     return s;
   }
 
+  function summarize(s, reason) {
+    const runs = [];
+    s.legs.forEach((leg, i) => {
+      const rt = s.runtime[i];
+      if (!rt || rt.status === "pending") return;
+      const units = unitsBought(rt);
+      const items = [];
+      if (rt.boughtQty) items.push({ units: rt.boughtQty, name: boughtItem(i).name });
+      for (const e of extras(rt)) items.push({ units: e.units, name: e.name });
+      runs.push({
+        country: legCountry(i), status: rt.status, units, items,
+        profit: units ? Math.round(marginBought(i)) : 0,
+        spend: units ? Math.round(units * (boughtItem(i).cost || 0)) : 0,
+        departedAt: rt.departedAt, homeAt: rt.homeAt,
+      });
+    });
+    if (!runs.length) return null;
+    return {
+      at: Date.now(), reason: reason || null, createdAt: s.createdAt,
+      planned: s.legs.length, runs,
+      profit: runs.reduce((n, r) => n + r.profit, 0),
+      spend: runs.reduce((n, r) => n + r.spend, 0),
+      units: runs.reduce((n, r) => n + r.units, 0),
+    };
+  }
+
   function stop(reason) {
     const s = get();
     const had = s.active;
+    const summary = had ? summarize(s, reason) : s.summary;
     const keptJournal = s.journal;
     const seenPhase = s.phase;
     const seenSince = s.since;
@@ -2318,7 +2356,9 @@ const Trip = (() => {
     const seenCountry = s.country;
     const seenFrom = s.from;
     const seenArrival = s.arrivalAt;
+    const seenFree = s.free;
     state = blank();
+    state.free = seenFree;
     state.journal = keptJournal;
     state.phase = seenPhase;
     state.since = seenSince;
@@ -2326,13 +2366,21 @@ const Trip = (() => {
     state.country = seenCountry;
     state.from = seenFrom;
     state.arrivalAt = seenArrival;
+    state.summary = summary;
     revision += 1;
     save();
     if (had) journal("stop", reason || "Plan stopped.");
     return state;
   }
 
-  const LOCAL_ONLY = ["baseline", "weakBaseline", "rebaseAt", "shelf"];
+  function dismissSummary() {
+    const s = get();
+    if (!s.summary) return;
+    s.summary = null;
+    save();
+  }
+
+  const LOCAL_ONLY = ["baseline", "weakBaseline", "rebaseAt", "shelf", "walletBooks"];
   const FIELDS = ["legs", "cursor", "endsAt", "planNote", "createdAt", "shapedAt",
                   "preserved", "offPlan"];
 
@@ -2398,7 +2446,31 @@ const Trip = (() => {
 
   function currentIndex() {
     const s = get();
-    return s.cursor < s.legs.length ? s.cursor : -1;
+    return s.cursor < s.legs.length ? s.cursor : NONE;
+  }
+
+  function buyIndex() {
+    return get().free ? FREE : currentIndex();
+  }
+
+  function slot(i) {
+    const s = get();
+    return i === FREE ? s.free : { leg: s.legs[i], rt: s.runtime[i] };
+  }
+
+  function buyRuntime() {
+    const i = buyIndex();
+    return i === NONE ? null : slot(i).rt;
+  }
+
+  function outbox() {
+    const list = Env.read(OUTBOX_KEY, []);
+    return Array.isArray(list) ? list : [];
+  }
+
+  function sentRuns(keys) {
+    const gone = new Set(keys);
+    Env.write(OUTBOX_KEY, outbox().filter((run) => !gone.has(run.key)));
   }
 
   function currentLeg() {
@@ -2407,8 +2479,8 @@ const Trip = (() => {
   }
 
   function s_leg(i) {
-    const s = get();
-    return Object.assign({ index: i }, s.legs[i], { runtime: s.runtime[i] });
+    const { leg, rt } = slot(i);
+    return Object.assign({ index: i }, leg, { runtime: rt });
   }
 
   function legs() {
@@ -2481,7 +2553,7 @@ const Trip = (() => {
 
     if (nextPhase === "abroad") {
       const bought = detectBuy(obs);
-      if (bought) events.push(bought);
+      if (bought && bought.leg.index !== FREE) events.push(bought);
     } else if (nextPhase === "outbound"
                && Phase.flightDirection(obs.description) === "outbound"
                && typeof obs.wallet === "number") {
@@ -2501,17 +2573,15 @@ const Trip = (() => {
 
   function rememberShelf(obs) {
     if (!obs.shelf || !obs.shelf.length) return;
-    const s = get();
-    const i = currentIndex();
-    if (i < 0 || s.runtime[i].shelf) return;
-    s.runtime[i].shelf = obs.shelf;
+    const i = buyIndex();
+    if (i === NONE || slot(i).rt.shelf) return;
+    slot(i).rt.shelf = obs.shelf;
   }
 
   function openBaseline(wallet, weak) {
-    const s = get();
-    const i = currentIndex();
-    if (i < 0) return;
-    const rt = s.runtime[i];
+    const i = buyIndex();
+    if (i === NONE) return;
+    const rt = slot(i).rt;
     if (weak && rt.baseline !== null) return;
     rt.baseline = typeof wallet === "number" ? wallet : null;
     rt.weakBaseline = rt.baseline === null ? false : !!weak;
@@ -2526,15 +2596,84 @@ const Trip = (() => {
     }
   }
 
+  const bagSize = () => (Settings.get("capacity") || 0) + (Settings.get("extra_slots") || 0);
+
+  const keepsRuns = () => !!Settings.get("keep_history") && Oracle.haveToken();
+
+  const wantsFree = () => currentIndex() === NONE && keepsRuns();
+
+  function startFree(obs, now, live) {
+    const s = get();
+    s.free = null;
+    if (!wantsFree() || !s.country) return;
+    s.free = {
+      leg: { country: s.country, item_id: null, item_name: null, units: bagSize(), kind: "free" },
+      rt: Object.assign(legRuntime(), { status: "enroute", departedAt: now }),
+    };
+    openBaseline(live ? obs.wallet : null);
+  }
+
+  function freeRun(leg, rt, stale) {
+    const items = [];
+    if (rt.boughtQty > 0 && rt.item) {
+      items.push({ id: rt.item.id, name: rt.item.name, units: rt.boughtQty,
+                   cost: rt.item.cost, margin: rt.item.margin });
+    }
+    for (const e of extras(rt)) {
+      items.push({ id: e.id, name: e.name, units: e.units, cost: e.cost, margin: e.margin });
+    }
+    return {
+      key: rt.departedAt || rt.landedAt || rt.leftAt, country: leg.country,
+      status: rt.status, departedAt: rt.departedAt, landedAt: rt.landedAt,
+      leftAt: rt.leftAt, homeAt: rt.homeAt, items, stale, account: Account.state().tornId,
+    };
+  }
+
+  function finishFree(obs, now, live) {
+    const s = get();
+    const { leg, rt } = s.free;
+    if (!keepsRuns()) {
+      s.free = null;
+      return;
+    }
+    const stale = now - (rt.departedAt || now) > MAX_RUN_MS;
+    if (live && !stale) detectBuy(obs);
+    const proven = live && rt.baseline !== null && !rt.weakBaseline
+                   && typeof obs.wallet === "number";
+    rt.leftAt = now;
+    rt.homeAt = obs.arrivalAt || null;
+    rt.status = stale ? "unconfirmed"
+      : unitsBought(rt) ? "done" : rt.ambiguous || !proven ? "unconfirmed" : "missed";
+    Env.write(OUTBOX_KEY, outbox().concat([freeRun(leg, rt, stale)]).slice(-MAX_OUTBOX));
+    s.free = null;
+    journal("freerun", "Left " + Data.name(leg.country) + ". Run added to your history.");
+  }
+
   function handle(kind, obs, now, live) {
     const s = get();
     const i = currentIndex();
 
+    if (s.free && kind === "landed") {
+      s.free.rt.status = "abroad";
+      s.free.rt.landedAt = now;
+      openBaseline(live ? obs.wallet : null, true);
+      return [];
+    }
+
+    if (s.free && kind === "returning") {
+      finishFree(obs, now, live);
+      return [];
+    }
+
+    const started = i >= 0 && s.runtime[i].status !== "pending";
+
     if (kind === "departed") {
       if (i < 0) {
         journal("offplan", "You took off with no run left to fly.");
+        startFree(obs, now, live);
         return [{ kind: "departed", offPlan: true }];
       }
+      s.free = null;
       const leg = s.legs[i];
       const flying = s.country;
       if (flying && flying !== leg.country) {
@@ -2554,7 +2693,7 @@ const Trip = (() => {
     }
 
     if (kind === "landed") {
-      if (i < 0) return [{ kind: "landed", offPlan: true }];
+      if (!started) return [{ kind: "landed", offPlan: true }];
       s.runtime[i].status = "abroad";
       s.runtime[i].landedAt = now;
       openBaseline(live ? obs.wallet : null, true);
@@ -2563,7 +2702,7 @@ const Trip = (() => {
     }
 
     if (kind === "returning") {
-      if (i < 0) return [{ kind: "returning", offPlan: true }];
+      if (!started) return [{ kind: "returning", offPlan: true }];
       const last = detectBuy(obs);
       s.runtime[i].leftAt = now;
       s.runtime[i].status = "returning";
@@ -2573,7 +2712,7 @@ const Trip = (() => {
     }
 
     if (kind === "returned_home") {
-      if (i < 0) return [{ kind: "home", offPlan: true }];
+      if (!started) return [{ kind: "home", offPlan: true }];
       const rt = s.runtime[i];
       const last = detectBuy(obs);
       const out = [];
@@ -2627,9 +2766,7 @@ const Trip = (() => {
   }
 
   function boughtItem(i) {
-    const s = get();
-    const rt = s.runtime[i];
-    const leg = s.legs[i];
+    const { leg, rt } = slot(i);
     if (rt.item) return rt.item;
     const planned = leg.unit_cost || 0;
     if (rt.paidCost !== null && rt.paidCost !== undefined) {
@@ -2645,23 +2782,20 @@ const Trip = (() => {
   }
 
   function legCountry(i) {
-    const s = get();
-    return s.runtime[i].flewTo || s.legs[i].country;
+    const { leg, rt } = slot(i);
+    return rt.flewTo || leg.country;
   }
 
   function carryable(i) {
-    const s = get();
-    const bag = (Settings.get("capacity") || 0) + (Settings.get("extra_slots") || 0);
-    return Math.max(bag, s.legs[i].units || 0);
+    return Math.max(bagSize(), slot(i).leg.units || 0);
   }
 
   function shelfFor(i) {
-    const s = get();
-    const shelf = s.runtime[i].shelf;
+    const { leg, rt } = slot(i);
+    const shelf = rt.shelf;
     if (!shelf || !shelf.length) return [];
-    const planned = s.legs[i].item_id;
     return shelf.filter((row) => row.cost > 0
-                               && (row.quantity > 0 || row.itemId === planned));
+                               && (row.quantity > 0 || row.itemId === leg.item_id));
   }
 
   function shelfOptions(i) {
@@ -2671,11 +2805,24 @@ const Trip = (() => {
     return shelf.filter((row) => row.cost > 0);
   }
 
+  const BOOK_FIELDS = ["boughtQty", "spend", "paidCost", "item", "extra", "ambiguous"];
+  const MAX_WALLET_BOOKS = 5;
+
   function detectBuy(obs) {
-    const s = get();
-    const i = currentIndex();
-    if (i < 0 || typeof obs.wallet !== "number") return null;
-    const rt = s.runtime[i];
+    const i = buyIndex();
+    if (i === NONE) return null;
+    const rt = slot(i).rt;
+    const prev = JSON.parse(JSON.stringify(Object.fromEntries(BOOK_FIELDS.map((k) => [k, rt[k]]))));
+    const ev = spotBuy(obs, i);
+    if (ev && ev.kind === "bought") {
+      rt.walletBooks = (rt.walletBooks || []).concat([{ at: Date.now(), prev }]).slice(-MAX_WALLET_BOOKS);
+    }
+    return ev;
+  }
+
+  function spotBuy(obs, i) {
+    if (typeof obs.wallet !== "number") return null;
+    const { leg, rt } = slot(i);
     if (rt.boughtQty !== null) return extendBuy(obs, i);
     if (rt.baseline === null) {
       if (rt.rebaseAt && readAfter(obs, rt)) openBaseline(obs.wallet);
@@ -2685,7 +2832,6 @@ const Trip = (() => {
     const drop = rt.baseline - obs.wallet;
     if (drop <= 0) return null;
 
-    const leg = s.legs[i];
     const max = carryable(i);
 
     const priced = shelfFor(i);
@@ -2705,13 +2851,12 @@ const Trip = (() => {
     if (verdict.verdict === "bought") {
       return record(i, verdict.units, { cost: drop / verdict.units }, obs);
     }
-    if (verdict.verdict === "ambiguous") return ask(i, drop, verdict.units);
+    if (verdict.verdict === "ambiguous" || i === FREE) return ask(i, drop, verdict.units || null);
     return null;
   }
 
   function extendBuy(obs, i) {
-    const s = get();
-    const rt = s.runtime[i];
+    const rt = slot(i).rt;
     if (rt.status !== "abroad") return null;
     const item = boughtItem(i);
     if (!(item.cost > 0)) return null;
@@ -2737,34 +2882,39 @@ const Trip = (() => {
   const readAfter = (obs, rt) => (obs.at || Date.now()) > (rt.rebaseAt || 0);
 
   function walletMoved() {
-    const i = currentIndex();
-    if (i < 0) return;
-    const rt = get().runtime[i];
-    if (rt.status !== "abroad") return;
+    const rt = buyRuntime();
+    if (!rt || rt.status !== "abroad") return;
     rt.baseline = null;
     rt.weakBaseline = false;
     rt.rebaseAt = Date.now();
     save();
   }
 
-  function pageBuy(ref, units, cost) {
-    const s = get();
-    const i = currentIndex();
-    if (i < 0 || !(units > 0) || !(cost > 0)) return null;
-    const rt = s.runtime[i];
+  function pageBuy(ref, units, cost, sentAt) {
+    const i = buyIndex();
+    if (i === NONE || !(units > 0) || !(cost > 0)) return null;
+    const { leg, rt } = slot(i);
     if (rt.status !== "abroad") return null;
-    const leg = s.legs[i];
+    const last = sentAt ? (rt.walletBooks || []).slice(-1)[0] : null;
+    const counted = last && last.at >= sentAt ? (rt.spend || 0) - (last.prev.spend || 0) : null;
+    if (counted !== null
+        && Math.abs(counted - units * cost) <= Math.max(units * cost * Phase.IDENTIFY_TOLERANCE, 1)) {
+      Object.assign(rt, last.prev);
+      Env.log.event("Assist buy was already counted from your cash. Counted it once.");
+    }
+    rt.walletBooks = [];
     const entry = (rt.shelf || []).find((r) => r.itemId === ref.id);
-    const sell = entry ? Data.unitSell(entry.itemId, entry.value, entry.sell) : null;
+    const sell = entry ? Data.unitSell(entry.itemId, entry.value, entry.sell)
+      : i === FREE ? Data.unitSell(ref.id, null, null) : null;
     const booked = rt.boughtQty > 0 ? boughtItem(i) : null;
     if (!booked) {
       if (ref.id === leg.item_id) {
         rt.item = null;
         rt.paidCost = cost;
-      } else if (sell === null) {
+      } else if (sell === null && i !== FREE) {
         return ask(i, null, units, { itemId: ref.id, name: ref.name, units });
       } else {
-        rt.item = { id: ref.id, name: ref.name, cost, margin: sell - cost,
+        rt.item = { id: ref.id, name: ref.name, cost, margin: sell === null ? 0 : sell - cost,
                     swappedFrom: leg.item_name };
       }
       rt.boughtQty = units;
@@ -2788,8 +2938,7 @@ const Trip = (() => {
   }
 
   function record(i, units, priceOverride, obs) {
-    const s = get();
-    const rt = s.runtime[i];
+    const rt = slot(i).rt;
     if (!rt.item && priceOverride && priceOverride.cost > 0) {
       rt.paidCost = priceOverride.cost;
     }
@@ -2806,26 +2955,25 @@ const Trip = (() => {
   }
 
   function bookSwap(i, hit, obs, drop) {
-    const s = get();
-    const leg = s.legs[i];
-    const entry = (s.runtime[i].shelf || []).find((row) => row.itemId === hit.itemId);
+    const { leg, rt } = slot(i);
+    const entry = (rt.shelf || []).find((row) => row.itemId === hit.itemId);
     const sell = entry ? Data.unitSell(entry.itemId, entry.value, entry.sell) : null;
     if (sell === null) {
       return ask(i, drop, hit.units, hit);
     }
     const margin = sell - hit.cost;
-    s.runtime[i].item = {
+    rt.item = {
       id: hit.itemId, name: hit.name, cost: hit.cost,
       margin, swappedFrom: leg.item_name,
     };
     const ev = record(i, hit.units, { cost: hit.cost }, obs);
+    if (i === FREE) return ev;
     journal("swap", "Booked as " + hit.name + ", not " + leg.item_name + ".");
     return Object.assign(ev, { swappedFrom: leg.item_name });
   }
 
   function ask(i, drop, units, hit) {
-    const s = get();
-    const rt = s.runtime[i];
+    const rt = slot(i).rt;
     if (rt.ambiguous || rt.boughtQty !== null) return null;
     rt.ambiguous = {
       drop: drop === null || drop === undefined ? null : drop,
@@ -2833,6 +2981,7 @@ const Trip = (() => {
       itemId: hit ? hit.itemId : null,
       itemName: hit ? hit.name : null,
     };
+    if (i === FREE) return null;
     journal("ambiguous", drop === null
       ? "Left " + Data.name(legCountry(i)) + " without seeing what you bought."
       : "Cash fell $" + drop.toLocaleString() + " and nothing on the shelf "
@@ -2846,7 +2995,9 @@ const Trip = (() => {
     if (index < 0 || index >= s.legs.length) return false;
     const rt = s.runtime[index];
     const leg = s.legs[index];
-    const units = Math.max(0, Math.round(Number(answer && answer.units) || 0));
+    let room = carryable(index);
+    const units = Math.min(room, Math.max(0, Math.round(Number(answer && answer.units) || 0)));
+    room -= units;
 
     const wanted = answer && answer.itemId !== undefined && answer.itemId !== null
       ? Number(answer.itemId) : null;
@@ -2863,10 +3014,13 @@ const Trip = (() => {
 
     rt.extra = [];
     for (const more of (answer && answer.extra) || []) {
-      const n = Math.max(0, Math.round(Number(more.units) || 0));
+      const n = Math.min(room, Math.max(0, Math.round(Number(more.units) || 0)));
       const id = Number(more.itemId);
       const hit = n > 0 && id ? priced(rt, id, more.item) : null;
-      if (hit) rt.extra.push(Object.assign(hit, { units: n }));
+      if (hit) {
+        rt.extra.push(Object.assign(hit, { units: n }));
+        room -= n;
+      }
     }
 
     const item = boughtItem(index);
@@ -2970,14 +3124,69 @@ const Trip = (() => {
   return {
     LATE_SOFT_MS, LATE_HARD_MS, STALE_MS, LANDING_BUFFER_MS,
     load, save, sync, get, blank,
-    adopt, replaceTail, stop, started, dayOver, flownCount, shared, applyShared, sameLeg,
+    adopt, replaceTail, stop, dismissSummary, started, dayOver, flownCount, shared, applyShared, sameLeg,
     revision: () => revision,
     apply, phaseOf, setBuy, pageBuy, walletMoved, boughtItem, extras, unitsBought, marginBought,
     legCountry, shelfFor, shelfOptions, carryable,
-    legs, currentLeg, currentIndex,
+    legs, currentLeg, currentIndex, buyRuntime, wantsFree, outbox, sentRuns,
     lateness, staleFor, isStale, position, racing, earliestHome, canReplan, value,
     journal: () => get().journal.slice(),
   };
+})();
+
+const RunSync = (() => {
+  "use strict";
+
+  const RETRY_MS = 60_000;
+  const PER_FLUSH = 5;
+
+  let busy = false;
+  let failedAt = 0;
+  let refused = null;
+
+  const owned = (run) => run.account !== null && run.account !== undefined;
+
+  async function flush() {
+    if (busy || !Env.visible() || !Oracle.haveToken() || Date.now() - failedAt < RETRY_MS) return;
+    if (refused === Settings.get("oracle_token")) return;
+    const me = Account.state().tornId;
+    const runs = Trip.outbox();
+    if (!me || !runs.length) return;
+    busy = true;
+    const done = runs.filter((run) => owned(run) && run.account !== me).map((run) => run.key);
+    try {
+      for (const run of runs.filter((r) => !done.includes(r.key)).slice(0, PER_FLUSH)) {
+        try {
+          await Oracle.historyRun(run);
+          done.push(run.key);
+        } catch (err) {
+          if (err.status === 400) {
+            done.push(run.key);
+            Env.log.warn("run not saved", err.code || err.message);
+            continue;
+          }
+          if (err.status === 401) refused = Settings.get("oracle_token");
+          failedAt = Date.now();
+          Env.log.warn("run upload failed", err.code || err.message);
+          break;
+        }
+      }
+    } finally {
+      if (done.length) {
+        Trip.sentRuns(done);
+        ViewHistory.stale();
+      }
+      busy = false;
+    }
+  }
+
+  function forget() {
+    refused = null;
+    failedAt = 0;
+    Trip.sentRuns(Trip.outbox().filter((run) => !owned(run)).map((run) => run.key));
+  }
+
+  return { flush, forget };
 })();
 
 const Tracker = (() => {
@@ -3048,18 +3257,18 @@ const Tracker = (() => {
   }
 
   function needBaseline() {
-    const i = Trip.currentIndex();
-    if (i < 0) return false;
-    return Trip.get().runtime[i].baseline === null;
+    const rt = Trip.buyRuntime();
+    if (rt) return rt.baseline === null;
+    return Trip.get().phase !== "outbound" && Trip.wantsFree();
   }
 
   const SHELF_RETRY_MS = 90_000;
   let shelfFailedAt = 0;
 
   function wantShelf() {
-    const i = Trip.currentIndex();
-    if (i < 0 || !Oracle.haveToken()) return false;
-    if (Trip.get().runtime[i].shelf) return false;
+    const rt = Trip.buyRuntime();
+    if (!rt || !Oracle.haveToken()) return false;
+    if (rt.shelf) return false;
     return Date.now() - shelfFailedAt > SHELF_RETRY_MS;
   }
 
@@ -3492,7 +3701,9 @@ const Escort = (() => {
   const TAIL_MS = 30 * 60_000;
 
   function finished(legs) {
-    return Date.now() > Math.max(...legs.map((l) => l.home_again)) + TAIL_MS;
+    const live = Trip.get().runtime.some((rt) =>
+      rt.status === "enroute" || rt.status === "abroad" || rt.status === "returning");
+    return !live && Date.now() > Math.max(...legs.map((l) => l.home_again)) + TAIL_MS;
   }
 
   let beatTimer = null;
@@ -3556,9 +3767,26 @@ const Escort = (() => {
     return Settings.get("escort_on") === true;
   }
 
+  function progress(i) {
+    const rt = Trip.get().runtime[i];
+    if (!rt) return {};
+    const bought = Trip.unitsBought(rt);
+    const moving = rt.status === "enroute" || rt.status === "returning";
+    return {
+      status: rt.status,
+      bought: bought || undefined,
+      made: bought ? Math.round(Trip.marginBought(i)) : undefined,
+      eta: moving && rt.arrivalAt ? rt.arrivalAt : undefined,
+    };
+  }
+
   function fingerprint(legs) {
-    return JSON.stringify([alertsOn(), Settings.get("post_plan") === true].concat(
-      legs.map((l) => [l.country, l.item_id, l.units, l.depart, l.land, l.home_again])));
+    return JSON.stringify([alertsOn(), Settings.get("post_plan") === true, Trip.get().createdAt]
+      .concat(legs.map((l, i) => {
+        const p = progress(i);
+        return [l.country, l.item_id, l.units, l.depart, l.land, l.home_again,
+                p.status, p.bought, p.made, p.eta];
+      })));
   }
 
   function why(err) {
@@ -3571,9 +3799,10 @@ const Escort = (() => {
   function payload(legs) {
     return {
       kept: Trip.get().preserved || 0,
+      plan_at: Trip.get().createdAt || undefined,
       alerts: alertsOn(),
       post: Settings.get("post_plan") === true,
-      legs: legs.map((l) => ({
+      legs: legs.map((l, i) => Object.assign({
         country: l.country,
         item_id: l.item_id,
         item_name: l.item_name,
@@ -3585,7 +3814,7 @@ const Escort = (() => {
         unit_cost: l.unit_cost ? Math.round(l.unit_cost) : undefined,
         profit: l.unit_margin > 0 ? Math.round(l.units * l.unit_margin) : undefined,
         hit: typeof l.hit === "number" ? Math.min(1, Math.max(0, l.hit)) : undefined,
-      })),
+      }, progress(i))),
       approach_alert_mins: Settings.get("approach_alert_mins"),
       travel_type: Settings.get("travel_type"),
     };
@@ -3619,11 +3848,11 @@ const Escort = (() => {
     }
   }
 
-  async function clear() {
+  async function clear(final) {
     stopBeat();
     if (!Oracle.haveToken()) { forgetHeld(); needClear = false; return; }
     try {
-      await Oracle.clearTrip();
+      await Oracle.clearTrip(final || undefined);
       forgetHeld();
       needClear = false;
     } catch (err) {
@@ -3725,7 +3954,7 @@ const Escort = (() => {
     return { ok: true, text: "On. Nothing to watch until you make a plan." };
   }
 
-  return { enabled, upload, clear, sync, beat, state, explain, fingerprint, forget, held };
+  return { enabled, upload, clear, sync, beat, state, explain, fingerprint, forget, held, payload };
 })();
 
 function plannerCore() {
@@ -4446,6 +4675,7 @@ const Plan = (() => {
 
       if ((!legs || !legs.length) && !explicit && Trip.get().active
           && !Trip.get().runtime.some((rt) => rt.status === "pending")) {
+        if (!open()) end("All runs flown.");
         return finish({ ok: true, legs: [] }, { skipped: "ended" });
       }
 
@@ -4515,19 +4745,35 @@ const Plan = (() => {
     return true;
   }
 
-  function stop() {
+  function open() {
+    return Trip.get().runtime.some((rt) => rt.ambiguous);
+  }
+
+  function end(reason) {
     choices = null;
-    Trip.stop("You stopped the plan.");
+    const s = Trip.get();
+    const final = s.active && s.legs.length ? { legs: Escort.payload(s.legs).legs } : null;
+    Trip.stop(reason);
     Alerts.reset();
-    Escort.clear();
+    Escort.clear(final);
+  }
+
+  function stop() {
+    end("You stopped the plan.");
     Bus.emit("plan:done", { ok: true, legs: [] });
+  }
+
+  function settle() {
+    if (running || !Trip.get().active || open() || !Trip.dayOver()) return false;
+    end("The plan's time ran out.");
+    return true;
   }
 
   function status() {
     return { running, stage, lastError };
   }
 
-  return { planDay, replanTail, stop, status, config, offered, choose,
+  return { planDay, replanTail, stop, settle, status, config, offered, choose,
            dismiss: () => { choices = null; } };
 })();
 
@@ -5724,6 +5970,8 @@ const Style = (() => {
 #oracle-panel .o-hist-run.is-missed .o-hist-val, #oracle-panel .o-hist-run.is-unconfirmed .o-hist-val { color: var(--o-faint); }
 #oracle-panel .o-hist-run.is-unconfirmed .o-sub { color: var(--o-warn); }
 #oracle-panel .o-hist-when { font-size: 11px; color: var(--o-dim); white-space: nowrap; }
+#oracle-panel .o-summary .o-hist-head { align-items: center; }
+#oracle-panel .o-summary .o-note { margin: 8px 0 0; }
 #oracle-panel button.o-hist-more { margin-top: 6px; font-size: 12px; font-weight: 600; }
 #oracle-panel .o-hist-foot { padding: 0 2px 4px; }
 #oracle-panel .o-hist-foot .o-note { margin: 0 0 6px; }
@@ -6857,6 +7105,8 @@ const ViewPlan = (() => {
       if (editing !== null && editing !== Trip.currentIndex() && editing < s.legs.length) {
         parts.push(editor(editing));
       }
+    } else if (s.summary) {
+      parts.push(summaryBlock(s.summary));
     }
     parts.push(notes());
     parts.push(controls());
@@ -7122,6 +7372,49 @@ const ViewPlan = (() => {
     </div>`;
   }
 
+  function tile(label, value, sub, tone) {
+    return `<div class="o-hist-tile">
+      <span class="o-cap">${label}</span>
+      <b class="o-hist-big">${value}</b>
+      <span class="o-hist-sub${tone ? " is-" + tone : ""}">${sub || "&nbsp;"}</span>
+    </div>`;
+  }
+
+  function summaryBlock(sum) {
+    const runs = sum.runs;
+    const count = (status) => runs.filter((r) => r.status === status).length;
+    const misses = [count("missed") ? count("missed") + " with no buy" : null,
+                    count("unconfirmed") ? count("unconfirmed") + " not recorded" : null]
+      .filter(Boolean).join(", ");
+    const starts = runs.map((r) => r.departedAt).filter(Boolean);
+    const ends = runs.map((r) => r.homeAt).filter(Boolean);
+    const from = starts.length ? Math.min(...starts) : null;
+    const to = ends.length ? Math.max(...ends) : null;
+    const span = from && to && to > from;
+    const what = (r) => r.status === "unconfirmed" ? "Not recorded"
+      : r.items.length ? r.items.map((i) => i.units + " x " + Fmt.esc(i.name)).join(" + ")
+        : "Nothing bought";
+    return `<section class="o-hist-card o-summary">
+      <div class="o-hist-head"><h4>Plan summary</h4>
+        <button type="button" class="o-icon" data-act="dismiss-summary" aria-label="Dismiss">&times;</button></div>
+      <div class="o-hist-tiles">
+        ${tile("Profit", Fmt.esc(Fmt.money(sum.profit)), "Spent " + Fmt.esc(Fmt.money(sum.spend)),
+               sum.profit < 0 ? "bad" : "")}
+        ${tile("Runs", runs.length + " of " + sum.planned, misses || "None missed")}
+        ${tile("Time", span ? Fmt.esc(Fmt.duration(to - from)) : "—",
+               span ? Fmt.esc(Fmt.clock(from) + " to " + Fmt.clock(to)) : "")}
+        ${tile("Items", sum.units.toLocaleString(),
+               sum.units ? Fmt.esc(Fmt.money(Math.round(sum.profit / sum.units))) + " each" : "")}
+      </div>
+      ${runs.map((r) => `<div class="o-hist-run${r.status === "done" ? "" : " is-" + r.status}">
+        <span class="o-hist-when">${r.departedAt ? Fmt.esc(Fmt.clock(r.departedAt)) : "—"}</span>
+        <span class="o-hist-name">${Flags.place(r.country)}<span class="o-sub">${what(r)}</span></span>
+        <b class="o-hist-val">${r.status === "unconfirmed" ? "—" : Fmt.esc(Fmt.money(r.profit))}</b>
+      </div>`).join("")}
+      ${sum.reason ? `<p class="o-note">${Fmt.esc(sum.reason)}</p>` : ""}
+    </section>`;
+  }
+
   function planTable(now) {
     const s = Trip.get();
     const rows = s.legs.map((leg, i) => {
@@ -7354,6 +7647,7 @@ const ViewPlan = (() => {
         if (act === "plan") { Plan.planDay(); Panel.refresh("plan"); }
         else if (act === "choose") { Plan.choose(Number(btn.dataset.day)); Panel.refresh("plan"); }
         else if (act === "stop") { Plan.stop(); Panel.refresh("plan"); }
+        else if (act === "dismiss-summary") { Trip.dismissSummary(); Panel.refresh("plan"); }
         else if (act === "settings") Panel.show("settings");
         else if (act === "scope") ViewSettings.reveal("plan_countries");
         else if (act === "preselect") {
@@ -10525,7 +10819,7 @@ const Assist = (() => {
       markVisit({ sell: (visit().sell || []).filter((r) => r.id !== step.ref.id) });
     }
     if (res.ok && (step.act === "buy" || step.act === "sell")) {
-      if (step.act === "buy") Trip.pageBuy(step.ref, res.bought || step.amount, step.price);
+      if (step.act === "buy") Trip.pageBuy(step.ref, res.bought || step.amount, step.price, sentAt);
       else Trip.walletMoved();
       PlanSync.changed();
       Panel.refresh("plan");
@@ -11203,14 +11497,13 @@ const ViewHistory = (() => {
         + (data.days === 7 ? "week" : data.days + " days") + " before";
     }
     const misses = [t.missed ? t.missed + " missed" : null,
-                    t.unconfirmed ? t.unconfirmed + " to confirm" : null].filter(Boolean);
-    const filled = data.catch.planned ? Math.round(data.catch.bought / data.catch.planned * 100) : null;
+                    t.unconfirmed ? t.unconfirmed + " not confirmed" : null].filter(Boolean);
     return `<div class="o-hist-tiles">
       ${tile("Profit", Fmt.money(t.profit), change || "Spent " + Fmt.money(t.spend), tone)}
       ${tile("Runs", String(t.legs), misses.join(", ") || "None missed")}
       ${tile("Per flight hour", t.per_hour === null ? "—" : Fmt.money(t.per_hour),
              t.air_ms ? Fmt.duration(t.air_ms) + " in the air" : "")}
-      ${tile("Bag filled", filled === null ? "—" : filled + "%",
+      ${tile("Per item", t.per_item === null ? "—" : Fmt.money(t.per_item),
              t.units.toLocaleString() + " items bought")}
     </div>`;
   }
@@ -11280,7 +11573,7 @@ const ViewHistory = (() => {
       const off = data.keep === false;
       return empty(off ? "Trip history is off. Turn on Keep trip history in Settings, Options."
         : data.first_at ? "No runs in this period."
-          : "No runs saved yet. Each run you fly with a plan shows up here once you are back in Torn.")
+          : "No runs saved yet. Your runs show up here after you fly them.")
         + foot(data);
     }
     return tiles(data) + chart(data)
@@ -12162,9 +12455,11 @@ Env.ready().then(function boot() {
   Tracker.onEvents((result) => {
     try { Alerts.onTracked(result); } catch (e) { Env.log.error("alerts failed", e); }
     Assist.onObservation(result.observation);
+    Plan.settle();
 
     Escort.sync();
     PlanSync.changed();
+    RunSync.flush();
 
     for (const ev of result.events || []) {
       if (ev.kind === "home") {
@@ -12218,11 +12513,12 @@ Env.ready().then(function boot() {
       SettingsSync.pull(true);
       PlanSync.forget();
       PlanSync.pull();
+      RunSync.forget();
     }
     if (name === "torn_key" || name === "oracle_token") Panel.paintHead();
   });
 
-  Bus.on("account", () => { Panel.refresh(); Panel.badges(); });
+  Bus.on("account", () => { Panel.refresh(); Panel.badges(); RunSync.flush(); });
 
   Bus.on("settings:remote", (names) => {
     if (names.includes("escort_on") || names.includes("post_plan")) Escort.sync({ pressed: true });
@@ -12238,7 +12534,7 @@ Env.ready().then(function boot() {
     PlanSync.pull();
   }
   setInterval(() => { if (Env.visible()) SettingsSync.pull(false); }, 60_000);
-  setInterval(() => { if (Env.visible()) PlanSync.pull(); }, 120_000);
+  setInterval(() => { if (Env.visible()) { PlanSync.pull(); RunSync.flush(); } }, 120_000);
 
   Tracker.start();
   News.start();
