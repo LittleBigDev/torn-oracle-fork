@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.22-fork.4
+// @version      2.6.22-fork.5
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @description  Fork de Torn Oracle: Travel 2.6.22 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
@@ -12569,12 +12569,14 @@ const TravelLock = (() => {
       .find((b) => /^travel$/i.test(b.textContent.trim())) || null;
   }
 
-  // Garde-fou si Torn réactive le bouton entre deux relectures : écouteurs sur window, en capture, donc avant
-  // ceux de React (racine de l'application) ; souris, tactile et clavier
+  // Blocage : écouteurs sur window, en capture, donc avant tout écouteur de Torn (React l'écoute à la racine de
+  // l'application). Souris, tactile et clavier. Le bouton reste actif (pas de disabled) : il garde la même bulle
+  // au survol que les autres boutons du panneau
   function guard(e) {
     if (!reason) return;
     const btn = travelButton();
     if (!btn || !(e.target instanceof Node) || !btn.contains(e.target)) return;
+    if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
     e.stopImmediatePropagation();
   }
@@ -12582,24 +12584,17 @@ const TravelLock = (() => {
   function paint() {
     const btn = travelButton();
     if (!btn) return;
-    // disabled : plus aucun clic ni touche ; comparé avant d'écrire, l'observateur réagit à ses propres changements
-    // Réactivé seulement si c'est le fork qui l'a désactivé (Torn peut le désactiver lui-même)
-    if (reason && !btn.disabled) {
-      btn.disabled = true;
-      btn.dataset.forkLocked = "1";
-    } else if (!reason && btn.dataset.forkLocked) {
-      delete btn.dataset.forkLocked;
-      btn.disabled = false;
-    }
+    // Comparé avant d'écrire : l'observateur réagit à ses propres changements
     const opacity = reason ? "0.45" : "", cursor = reason ? "not-allowed" : "";
     if (btn.style.opacity !== opacity) btn.style.opacity = opacity;
     if (btn.style.cursor !== cursor) btn.style.cursor = cursor;
-    // Raison en bulle au survol. Aussi sur le panneau : un bouton désactivé peut ne recevoir aucun survol
-    // (pointer-events: none), la bulle vient alors du panneau ; les autres boutons gardent la leur
-    for (const el of [btn, btn.parentElement]) {
-      if ((el.getAttribute("title") || "") === reason) continue;
-      if (reason) el.title = reason;
-      else el.removeAttribute("title");
+    if (btn.getAttribute("aria-disabled") !== (reason ? "true" : null)) {
+      if (reason) btn.setAttribute("aria-disabled", "true");
+      else btn.removeAttribute("aria-disabled");
+    }
+    if ((btn.getAttribute("title") || "") !== reason) {
+      if (reason) btn.title = reason;
+      else btn.removeAttribute("title");
     }
   }
 
@@ -12619,9 +12614,11 @@ const TravelLock = (() => {
   }
 
   function start() {
-    for (const type of ["pointerdown", "mousedown", "click", "keydown"]) window.addEventListener(type, guard, true);
-    new MutationObserver(paint).observe(document.body,
-      { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+    for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click",
+                        "dblclick", "keydown", "keyup"]) {
+      window.addEventListener(type, guard, { capture: true, passive: false });
+    }
+    new MutationObserver(paint).observe(document.body, { childList: true, subtree: true });
   }
 
   return { start, update };
