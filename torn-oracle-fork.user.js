@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.22-fork.3
+// @version      2.6.22-fork.4
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @description  Fork de Torn Oracle: Travel 2.6.22 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
@@ -12594,22 +12594,13 @@ const TravelLock = (() => {
     const opacity = reason ? "0.45" : "", cursor = reason ? "not-allowed" : "";
     if (btn.style.opacity !== opacity) btn.style.opacity = opacity;
     if (btn.style.cursor !== cursor) btn.style.cursor = cursor;
-    if ((btn.getAttribute("title") || "") !== reason) {
-      if (reason) btn.title = reason;
-      else btn.removeAttribute("title");
+    // Raison en bulle au survol. Aussi sur le panneau : un bouton désactivé peut ne recevoir aucun survol
+    // (pointer-events: none), la bulle vient alors du panneau ; les autres boutons gardent la leur
+    for (const el of [btn, btn.parentElement]) {
+      if ((el.getAttribute("title") || "") === reason) continue;
+      if (reason) el.title = reason;
+      else el.removeAttribute("title");
     }
-    // Raison toujours affichée sous les boutons (bouton désactivé : pas de clic, et pas de survol sur Torn PDA)
-    const panel = btn.parentElement;
-    let note = panel.nextElementSibling;
-    if (!note || !note.classList.contains("o-travel-lock")) note = null;
-    if (!reason) { if (note) note.remove(); return; }
-    if (!note) {
-      note = document.createElement("div");
-      note.className = "o-travel-lock";
-      note.style.cssText = "margin: 6px 0; text-align: right; font-size: 12px; color: var(--default-red-color, #d83500);";
-      panel.after(note);
-    }
-    if (note.textContent !== reason) note.textContent = reason;
   }
 
   function update(f) {
