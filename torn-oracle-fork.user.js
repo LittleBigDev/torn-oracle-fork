@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.22-fork.2
+// @version      2.6.22-fork.3
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @description  Fork de Torn Oracle: Travel 2.6.22 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
@@ -12569,39 +12569,47 @@ const TravelLock = (() => {
       .find((b) => /^travel$/i.test(b.textContent.trim())) || null;
   }
 
-  // Bloque le clic avant React (écouteur à la racine, en phase de remontée)
-  function block(e) {
+  // Garde-fou si Torn réactive le bouton entre deux relectures : écouteurs sur window, en capture, donc avant
+  // ceux de React (racine de l'application) ; souris, tactile et clavier
+  function guard(e) {
     if (!reason) return;
+    const btn = travelButton();
+    if (!btn || !(e.target instanceof Node) || !btn.contains(e.target)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    // Torn PDA : pas de survol, la raison s'affiche au clic
-    const btn = e.currentTarget;
-    if (!btn.nextElementSibling || !btn.nextElementSibling.classList.contains("o-travel-lock")) {
-      const note = document.createElement("div");
-      note.className = "o-travel-lock";
-      note.style.cssText = "margin-top: 6px; font-size: 12px; color: var(--default-red-color, #d83500);";
-      btn.after(note);
-    }
-    btn.nextElementSibling.textContent = reason;
   }
 
   function paint() {
     const btn = travelButton();
     if (!btn) return;
-    if (!btn.dataset.forkLock) {
-      btn.dataset.forkLock = "1";
-      btn.addEventListener("click", block, true);
+    // disabled : plus aucun clic ni touche ; comparé avant d'écrire, l'observateur réagit à ses propres changements
+    // Réactivé seulement si c'est le fork qui l'a désactivé (Torn peut le désactiver lui-même)
+    if (reason && !btn.disabled) {
+      btn.disabled = true;
+      btn.dataset.forkLocked = "1";
+    } else if (!reason && btn.dataset.forkLocked) {
+      delete btn.dataset.forkLocked;
+      btn.disabled = false;
     }
-    btn.setAttribute("aria-disabled", reason ? "true" : "false");
-    btn.style.opacity = reason ? "0.45" : "";
-    btn.style.cursor = reason ? "not-allowed" : "";
-    if (reason) btn.title = reason;
-    else btn.removeAttribute("title");
-    const note = btn.nextElementSibling;
-    if (note && note.classList.contains("o-travel-lock")) {
-      if (reason) note.textContent = reason;
-      else note.remove();
+    const opacity = reason ? "0.45" : "", cursor = reason ? "not-allowed" : "";
+    if (btn.style.opacity !== opacity) btn.style.opacity = opacity;
+    if (btn.style.cursor !== cursor) btn.style.cursor = cursor;
+    if ((btn.getAttribute("title") || "") !== reason) {
+      if (reason) btn.title = reason;
+      else btn.removeAttribute("title");
     }
+    // Raison toujours affichée sous les boutons (bouton désactivé : pas de clic, et pas de survol sur Torn PDA)
+    const panel = btn.parentElement;
+    let note = panel.nextElementSibling;
+    if (!note || !note.classList.contains("o-travel-lock")) note = null;
+    if (!reason) { if (note) note.remove(); return; }
+    if (!note) {
+      note = document.createElement("div");
+      note.className = "o-travel-lock";
+      note.style.cssText = "margin: 6px 0; text-align: right; font-size: 12px; color: var(--default-red-color, #d83500);";
+      panel.after(note);
+    }
+    if (note.textContent !== reason) note.textContent = reason;
   }
 
   function update(f) {
@@ -12620,7 +12628,9 @@ const TravelLock = (() => {
   }
 
   function start() {
-    new MutationObserver(paint).observe(document.body, { childList: true, subtree: true });
+    for (const type of ["pointerdown", "mousedown", "click", "keydown"]) window.addEventListener(type, guard, true);
+    new MutationObserver(paint).observe(document.body,
+      { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
   }
 
   return { start, update };
