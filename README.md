@@ -25,6 +25,10 @@ Torn Oracle's own sell prices (since 2.6.18: click a margin to type a price, or 
 
 **Assist** tab, after landing without a self-hosp (to sell your exports first): when your trip kit has med-out items, Assist offers the self-hosp before buying, even if the shop is already restocked. The self-hosp and med-out items free their slots, so you buy a full bag. During the flight, the Self-hosp button is hidden while exports are waiting to be sold: Assist shows "Sell on landing" instead.
 
+Travel agency, **TRAVEL** button greyed out while the trip kit's self-hosp or med-out items (Assist tab) are not all packed: hover it (or tap it on Torn PDA) to see what is missing. With no self-hosp nor med-out item set (e.g. a preset without self-hosp), TRAVEL works as usual. A full bag with at least one of the item packed counts as done, as in Assist. Code: `travel_lock.js`, injected into the fork at build time.
+
+Travel agency, **Change preset** button, left of Open bazaar (or of TRAVEL): opens Torn Oracle's panel on the **Settings** tab, unfolds the **Options** section and scrolls to the presets. Code: `preset_button.js`, injected into the fork at build time.
+
 Travel agency, **Open bazaar** button left of TRAVEL: shown only when you own a bazaar that has items in it but is closed (read from Torn's bazaar page). One click opens it, with the same single request as Torn's own button. Code: `bazaar_open.js`, injected into the fork at build time.
 
 **Assist** tab, **Fill** button: when an item still to pack needs at least as many units as you have free slots, the button becomes "Fill <item> (N slots)" and fills every free slot in one click, with the same single request as Torn's own FILL button. Only for items taken from your own inventory: Torn's FILL can't take from the faction armoury.
@@ -79,6 +83,10 @@ Onglet **Assist** : quand un objet du kit de voyage ne peut pas être rangé dan
 Onglet **Assist**, section **Trip kit** : la case « When you have none, take kit items from your faction's armoury » (décochée par défaut ; Torn Oracle, lui, s'y rabat) permet d'autoriser l'armurerie. Décochée, le kit ne se prend que dans ton inventaire : s'il en manque, Assist le dit et donne le lien vers l'item market.
 
 Onglet **Assist**, à l'arrivée sans self-hosp (pour vendre d'abord tes exports) : si ton kit a des objets de med-out, Assist propose le self-hosp avant l'achat, même si la boutique est déjà restockée. Self-hosp et med-out libèrent leurs places : tu achètes un sac plein. Pendant le vol, le bouton Self-hosp est masqué tant que des exports attendent d'être vendus : Assist affiche « Sell on landing » à la place.
+
+Agence de voyage, bouton **TRAVEL** grisé tant que les objets de self-hosp et de med-out du trip kit (onglet Assist) ne sont pas tous rangés : le survoler (ou le toucher dans Torn PDA) pour voir ce qui manque. Sans objet de self-hosp ni de med-out configuré (ex. un preset sans self-hosp), TRAVEL fonctionne comme d'habitude. Une valise pleine avec au moins un exemplaire rangé compte comme faite, comme dans Assist. Code : `travel_lock.js`, injecté dans le fork à la génération.
+
+Agence de voyage, bouton **Change preset**, à gauche d'Open bazaar (ou de TRAVEL) : ouvre le panneau de Torn Oracle sur l'onglet **Settings**, déplie la section **Options** et fait défiler jusqu'aux presets. Code : `preset_button.js`, injecté dans le fork à la génération.
 
 Agence de voyage, bouton **Open bazaar** à gauche de TRAVEL : affiché seulement si tu as un bazaar avec des objets et qu'il est fermé (lu sur la page du bazaar de Torn). Un clic l'ouvre, avec la même requête unique que le bouton de Torn. Code : `bazaar_open.js`, injecté dans le fork à la génération.
 
