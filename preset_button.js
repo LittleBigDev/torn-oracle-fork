@@ -5,8 +5,9 @@ const PresetButton = (() => {
   "use strict";
 
   function travelButton() {
-    const btn = document.querySelector('[class*="departPanel"] > button.torn-btn');
-    return btn && /^travel$/i.test(btn.textContent.trim()) ? btn : null;
+    // Premier bouton du panneau = « Change preset » ou « Open bazaar » du fork quand ils sont là : chercher TRAVEL
+    return [...document.querySelectorAll('[class*="departPanel"] > button.torn-btn')]
+      .find((b) => /^travel$/i.test(b.textContent.trim())) || null;
   }
 
   function open() {
