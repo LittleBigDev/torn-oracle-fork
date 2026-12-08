@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.21-fork
+// @version      2.6.22-fork
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
-// @description  Fork de Torn Oracle: Travel 2.6.21 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
+// @description  Fork de Torn Oracle: Travel 2.6.22 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
 // @author       Ruinbringer
 // @license      GPL-3.0-only
 // @supportURL   https://discord.gg/uCkYscEJzr
@@ -913,7 +913,7 @@ const Oracle = (() => {
   const HOST = "https://torn-oracle.duckdns.org";
   const PREFIX = "/api/v1";
 
-  const SCRIPT_VERSION = "2.6.21";
+  const SCRIPT_VERSION = "2.6.22";
 
   let backoffUntil = 0;
   let consecutiveFailures = 0;
@@ -948,6 +948,7 @@ const Oracle = (() => {
     long_link: "Links can be at most 500 characters.",
     too_many_links: "Add at most 8 links.",
     too_many_reports: "You can send 3 reports an hour. Try again later.",
+    no_history: "No stock history for this item yet.",
   };
 
   const FALLBACK = "Torn Oracle could not answer that.";
@@ -1059,6 +1060,10 @@ const Oracle = (() => {
   const shop = (code) =>
     get("/shop/" + encodeURIComponent(code)).then((r) => r.data);
 
+  const stockHistory = (code, itemId, hours) =>
+    get("/shop/" + encodeURIComponent(code) + "/" + Number(itemId) + "/history?hours=" + Number(hours))
+      .then((r) => r.data);
+
   const itemStock = (itemId) =>
     get("/item/" + Number(itemId) + "/stock").then((r) => r.data);
 
@@ -1139,7 +1144,7 @@ const Oracle = (() => {
   return {
     HOST, SCRIPT_VERSION, OracleError,
     haveToken, health, friendly,
-    me, countries, shop, itemStock, itemBazaar, forecasts, board, exports, announcements,
+    me, countries, shop, stockHistory, itemStock, itemBazaar, forecasts, board, exports, announcements,
     watches, addWatch, removeWatch,
     tokensList, tokenCreate, tokenDelete,
     putTrip, clearTrip, heartbeat, shareStock,
@@ -5691,6 +5696,48 @@ const Style = (() => {
 #oracle-panel button.o-bell:hover { color: var(--o-accent); }
 #oracle-panel button.o-bell[aria-pressed=true] { color: var(--o-accent); }
 #oracle-panel button.o-bell[aria-pressed=true] svg { fill: currentColor; }
+#oracle-panel .o-nowrap { white-space: nowrap; }
+#oracle-panel button.o-chart {
+  appearance: none; border: 0; background: none; padding: 0 2px; margin-left: 4px; cursor: pointer;
+  color: var(--o-faint); vertical-align: -2px; line-height: 0;
+}
+#oracle-panel button.o-chart svg {
+  width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+#oracle-panel button.o-chart:hover, #oracle-panel button.o-chart[aria-expanded=true] { color: var(--o-accent); }
+#oracle-panel tr.o-stock-row td { background: var(--o-bg-sunk); }
+#oracle-panel .o-stock { position: sticky; left: 0; max-width: calc(100cqw - 40px); }
+#oracle-panel .o-stock-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+#oracle-panel .o-stock-title { flex: 1 1 auto; min-width: 0; font-size: 11px; color: var(--o-dim); }
+#oracle-panel .o-seg { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--o-line); border-radius: 6px; overflow: hidden; }
+#oracle-panel .o-seg button {
+  appearance: none; border: 0; background: var(--o-bg-raise); color: var(--o-dim);
+  font: inherit; font-size: 11px; font-weight: 600; padding: 2px 9px; cursor: pointer;
+}
+#oracle-panel .o-seg button + button { border-left: 1px solid var(--o-line); }
+#oracle-panel .o-seg button[aria-pressed=true] { background: var(--o-accent); color: #fff; }
+#oracle-panel .o-stock-plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; }
+#oracle-panel .o-stock-y {
+  display: flex; flex-direction: column; justify-content: space-between; height: 110px;
+  font-size: 10px; color: var(--o-faint); text-align: right; font-variant-numeric: tabular-nums;
+}
+#oracle-panel .o-stock-area svg { display: block; width: 100%; height: 110px; border-bottom: 1px solid var(--o-line); }
+#oracle-panel .o-stock-x { position: relative; height: 14px; font-size: 10px; color: var(--o-faint); }
+#oracle-panel .o-stock-x span { position: absolute; top: 1px; transform: translateX(-50%); white-space: nowrap; }
+#oracle-panel .o-stock-grid { stroke: var(--o-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+#oracle-panel .o-stock-empty { fill: var(--o-bad-soft); fill-opacity: .5; }
+#oracle-panel .o-stock-next { fill: var(--o-accent-soft); }
+#oracle-panel .o-stock-fill { fill: var(--o-accent); fill-opacity: .14; }
+#oracle-panel .o-stock-line { fill: none; stroke: var(--o-accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+#oracle-panel .o-stock-now { stroke: var(--o-faint); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+#oracle-panel .o-stock-stats { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 11px; color: var(--o-dim); }
+#oracle-panel .o-stock-stats b { color: var(--o-text); font-variant-numeric: tabular-nums; }
+#oracle-panel .o-stock-key { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px; font-size: 10px; color: var(--o-faint); }
+#oracle-panel .o-stock-key i { display: inline-block; width: 10px; height: 8px; margin-right: 4px; border-radius: 2px; }
+#oracle-panel .o-stock-key i.is-stock { background: var(--o-accent); opacity: .5; }
+#oracle-panel .o-stock-key i.is-empty { background: var(--o-bad-soft); border: 1px solid var(--o-bad); }
+#oracle-panel .o-stock-key i.is-next { background: var(--o-accent-soft); border: 1px solid var(--o-accent); }
 #oracle-panel button.o-price {
   appearance: none; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit;
   cursor: pointer; text-align: inherit; text-decoration: underline dotted var(--o-faint);
@@ -7758,6 +7805,13 @@ const ViewShops = (() => {
   const BELL_KEY = "shop_bells";
   const BELL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
   const bells = () => Env.read(BELL_KEY, null) || {};
+  const CHART_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"/><path d="M5 15l4-5 4 3 6-7"/></svg>';
+  const HISTORY_EVERY_MS = 60_000;
+  const HOUR_MS = 3_600_000;
+  let chartOpen = null;
+  let chartHours = 24;
+  let historyLoading = null;
+  const histories = new Map();
 
   function ringBells() {
     const all = bells();
@@ -8025,8 +8079,12 @@ const ViewShops = (() => {
              title="${on ? "Alert set for the Board time" : "Alert me when it is time to leave"}"
              aria-label="Alert me when it is time to leave for ${Fmt.esc(item.name)}">${BELL_ICON}</button>`
         : "";
+      const open = chartOpen === key;
+      const chart = `<button type="button" class="o-chart" data-chart="${item.item_id}"
+          aria-expanded="${open}" title="Stock history"
+          aria-label="Stock history for ${Fmt.esc(item.name)}">${CHART_ICON}</button>`;
       return `${head}<tr>
-        <td>${Fmt.esc(item.name)}
+        <td>${nameWith(item.name || "", chart)}
           <span class="o-sub">${Fmt.esc(item.type || "—")}</span></td>
         <td class="num">${qty > 0 ? `<span class="go">${Fmt.esc(Fmt.count(qty))}</span>`
                                   : '<span class="muted">0</span>'}
@@ -8043,7 +8101,8 @@ const ViewShops = (() => {
             : `<span class="${ppm > 0 ? "go" : "muted"} money">${Fmt.esc(Fmt.price(ppm))}</span>`}</td>
         ${data.landAt ? ""
           : `<td class="num"${boardTitle}>${bell}${board}</td><td class="num">${land}</td>`}
-      </tr>${PriceUI.row("shops", item.item_id, item.name, item.market_value, columns)}`;
+      </tr>${PriceUI.row("shops", item.item_id, item.name, item.market_value, columns)}${
+        open ? `<tr class="o-stock-row"><td colspan="${columns}">${historyPanel(item, key)}</td></tr>` : ""}`;
     });
 
     if (moved) Env.write(BELL_KEY, armed);
@@ -8069,6 +8128,131 @@ const ViewShops = (() => {
              <th class="num" title="When to land abroad">Land</th>`}
       </tr></thead>
       <tbody>${rows.join("")}</tbody></table></div>${more}`;
+  }
+
+  function nameWith(name, button) {
+    const cut = name.lastIndexOf(" ") + 1;
+    return Fmt.esc(name.slice(0, cut))
+      + `<span class="o-nowrap">${Fmt.esc(name.slice(cut))}${button}</span>`;
+  }
+
+  function historyDue() {
+    if (!chartOpen || !data || !chartOpen.startsWith(data.code + ":")) return false;
+    const h = histories.get(chartOpen);
+    return !h || h.hours !== chartHours || Date.now() - h.at >= HISTORY_EVERY_MS;
+  }
+
+  async function loadHistory() {
+    const key = chartOpen;
+    if (!key || historyLoading) return;
+    const [code, id] = key.split(":");
+    const hours = chartHours;
+    historyLoading = key;
+    Panel.refresh("shops");
+    try {
+      const got = await Oracle.stockHistory(code, id, hours);
+      histories.set(key, { hours, data: got, at: Date.now(), error: null });
+    } catch (err) {
+      histories.set(key, { hours, data: null, at: Date.now(), error: err.message });
+    } finally {
+      historyLoading = null;
+      if (historyDue()) loadHistory();
+      else Panel.refresh("shops");
+    }
+  }
+
+  function historyPanel(item, key) {
+    const h = histories.get(key);
+    const span = chartHours === 24 ? "24 hours" : "3 days";
+    const seg = [24, 72].map((n) => `<button type="button" data-hours="${n}"
+        aria-pressed="${chartHours === n}">${n === 24 ? "24h" : "3d"}</button>`).join("");
+    let body;
+    if (h && h.hours === chartHours && h.data) body = stockChart(h.data, item);
+    else if (h && h.hours === chartHours && h.error) body = `<div class="o-note is-warn">${Fmt.esc(h.error)}</div>`;
+    else body = `<div class="o-note">Reading the history…</div>`;
+    return `<div class="o-stock">
+      <div class="o-stock-head"><span class="o-stock-title">${Fmt.esc(item.name)} stock, last ${span}</span>
+        <span class="o-seg">${seg}</span></div>${body}</div>`;
+  }
+
+  function stockChart(d, item) {
+    const now = Date.now();
+    const t0 = d.since * 1000;
+    const readAt = d.read_at * 1000;
+    const band = data.restocks[String(item.item_id)];
+    const from = band ? Date.parse(band.from || band.p50) : NaN;
+    const to = band && band.to ? Date.parse(band.to) : NaN;
+    const next = to > now && to - now <= 0.25 * (now - t0) ? [Math.max(from || now, now), to] : null;
+    const tEnd = next ? next[1] + 0.02 * (now - t0) : now;
+    const x = (t) => ((Math.min(Math.max(t, t0), tEnd) - t0) / (tEnd - t0) * 1000).toFixed(1);
+    const pts = d.readings.map(([t, q]) => [t * 1000, q]);
+    const top = Math.max(d.fill || 0, 1, ...pts.map((p) => p[1]));
+    const y = (q) => (4 + (1 - q / top) * 96).toFixed(1);
+    const parts = [];
+    for (const t of ticks(t0, now)) {
+      parts.push(`<line x1="${x(t.at)}" x2="${x(t.at)}" y1="0" y2="100" class="o-stock-grid"/>`);
+    }
+    pts.forEach(([t, q], i) => {
+      if (q !== 0) return;
+      const end = i + 1 < pts.length ? pts[i + 1][0] : readAt;
+      parts.push(`<rect x="${x(t)}" y="0" width="${Math.max(1, x(end) - x(t)).toFixed(1)}" height="100" class="o-stock-empty"/>`);
+    });
+    if (next) {
+      parts.push(`<rect x="${x(next[0])}" y="0" width="${Math.max(2, x(next[1]) - x(next[0])).toFixed(1)}" height="100" class="o-stock-next"/>`);
+    }
+    if (pts.length) {
+      let line = `M${x(pts[0][0])},${y(pts[0][1])}`;
+      for (const [t, q] of pts.slice(1)) line += `H${x(t)}V${y(q)}`;
+      line += `H${x(readAt)}`;
+      parts.push(`<path d="${line}V${y(0)}H${x(pts[0][0])}Z" class="o-stock-fill"/>`,
+                 `<path d="${line}" class="o-stock-line"/>`);
+    }
+    if (next) parts.push(`<line x1="${x(now)}" x2="${x(now)}" y1="0" y2="100" class="o-stock-now"/>`);
+    const labels = ticks(t0, now).map((t) => {
+      const left = x(t.at) / 10;
+      return left < 6 || left > 94 ? "" : `<span style="left:${left}%">${Fmt.esc(t.label)}</span>`;
+    }).join("");
+    const plot = `<div class="o-stock-plot">
+      <div class="o-stock-y"><span>${Fmt.esc(Fmt.count(top))}</span><span>0</span></div>
+      <div class="o-stock-area"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${parts.join("")}</svg>
+        <div class="o-stock-x">${labels}</div></div></div>`;
+    return plot + stockStats(d, now) + `<div class="o-stock-key">
+      <span><i class="is-stock"></i>Stock</span><span><i class="is-empty"></i>Empty</span>
+      ${next ? '<span><i class="is-next"></i>Expected restock</span>' : ""}</div>`;
+  }
+
+  function ticks(t0, t1) {
+    const day = t1 - t0 > 30 * HOUR_MS;
+    const step = day ? 24 * HOUR_MS : 3 * HOUR_MS;
+    const start = new Date(t0);
+    start.setHours(0, 0, 0, 0);
+    const out = [];
+    for (let at = start.getTime(); at <= t1; at += step) {
+      if (at <= t0) continue;
+      out.push({ at, label: day ? new Date(at).toLocaleDateString([], { weekday: "short" }) : hourLabel(at) });
+    }
+    return out;
+  }
+
+  function hourLabel(at) {
+    if (Settings.get("clock_24h")) return Fmt.clock(at);
+    return new Date(at).toLocaleTimeString([], { hour: "numeric", hour12: true });
+  }
+
+  function stockStats(d, now) {
+    const avg = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+    const sold = d.cycles.map((c) => c.sold_in_s).filter((v) => v !== null);
+    const lines = [];
+    if (!d.cycles.length) lines.push("No restock seen in this time.");
+    else {
+      lines.push(Fmt.esc(Fmt.plural(d.cycles.length, "restock")));
+      if (sold.length) lines.push(`Sells out in <b>${Fmt.esc(Fmt.duration(avg(sold) * 1000))}</b> on average`);
+      lines.push(`Empty for <b>${Fmt.esc(Fmt.duration(avg(d.cycles.map((c) => c.empty_s)) * 1000))}</b> before each restock`);
+    }
+    if (d.covered_from - d.since > 3600) {
+      lines.push(`Readings start ${Fmt.esc(Fmt.ago(now - d.covered_from * 1000))}`);
+    }
+    return `<div class="o-stock-stats">${lines.map((l) => `<span>${l}</span>`).join("")}</div>`;
   }
 
   function landCell(f) {
@@ -8178,6 +8362,21 @@ const ViewShops = (() => {
         Panel.refresh("shops", true);
       });
     }
+    for (const btn of body.querySelectorAll("[data-chart]")) {
+      btn.addEventListener("click", () => {
+        const key = data.code + ":" + btn.dataset.chart;
+        chartOpen = chartOpen === key ? null : key;
+        if (historyDue()) loadHistory();
+        Panel.refresh("shops", true);
+      });
+    }
+    for (const btn of body.querySelectorAll("[data-hours]")) {
+      btn.addEventListener("click", () => {
+        chartHours = Number(btn.dataset.hours);
+        if (historyDue()) loadHistory();
+        Panel.refresh("shops", true);
+      });
+    }
     for (const btn of body.querySelectorAll('[data-act="fold"]')) {
       btn.addEventListener("click", () => {
         const cat = decodeURIComponent(btn.dataset.cat);
@@ -8192,7 +8391,7 @@ const ViewShops = (() => {
     id: "shops", label: "Shops", render, tick: Fmt.tickLive, load, follow,
     picked: () => picked,
     badge: () => null,
-    refresh: (force) => load(force), refreshEvery: SHOP_EVERY_MS,
+    refresh: (force) => { load(force); if (historyDue()) loadHistory(); }, refreshEvery: SHOP_EVERY_MS,
   };
 })();
 
