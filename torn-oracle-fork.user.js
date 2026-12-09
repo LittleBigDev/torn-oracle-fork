@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.22-fork.5
+// @version      2.6.23-fork
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
-// @description  Fork de Torn Oracle: Travel 2.6.22 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
+// @description  Fork de Torn Oracle: Travel 2.6.23 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
 // @author       Ruinbringer
 // @license      GPL-3.0-only
 // @supportURL   https://discord.gg/uCkYscEJzr
@@ -460,11 +460,6 @@ const Settings = (() => {
       unit: "h", sync: "end_hours",
       label: "Plan ahead",
       help: "How far ahead a plan reaches, up to 16 hours." },
-    { name: "landing_aim", group: "configs", kind: "choice", def: "auto", sync: "landing_aim",
-      choices: () => [["auto", "Automatic"], ["restock", "Start of the restock window"],
-                      ["stock", "When stock is likely there"]],
-      label: "Landing time",
-      help: "Start of the restock window lands you at the earliest restock minute you can reach, to wait in hospital. Automatic picks it when the Assist tab has a self-hosp item." },
     { name: "drug_priority", group: "configs", kind: "bool", def: false, sync: "drug_priority",
       label: "Plan around drug cooldown",
       help: "Times a departure for when your drug cooldown ends." },
@@ -512,11 +507,23 @@ const Settings = (() => {
     { name: "max_cost", group: "filters", kind: "int", def: 0, min: 0, unit: "$", sync: "max_cost",
       label: "Highest price per item",
       help: "0 means no limit." },
-    { name: "landing_target", group: "filters", kind: "number", def: 75, min: 0, max: 99, step: 5,
+
+    { name: "landing_aim", group: "landing", kind: "choice", def: "restock", sync: "landing_aim",
+      choices: () => [["restock", "Start of the restock window"], ["stock", "When stock is likely there"]],
+      label: "Landing time",
+      help: () => Settings.get("landing_aim") === "stock"
+        ? "You land when stock is likely there and buy at once."
+        : "You land at the start of a restock window and wait in hospital for the restock. Plans still take runs that buy at once when those earn more.",
+      warn: () => Settings.get("landing_aim") === "stock" && Settings.get("assist_kit").hosp
+        ? "Assist works with the start of the restock window." : "" },
+    { name: "landing_target", group: "landing", kind: "number", def: 75, min: 0, max: 99, step: 5,
       unit: "%", sync: "landing_target", pct: true,
       label: "Confidence target",
-      help: "Lower finds more runs. Higher is safer." },
-    { name: "landing_floor", group: "filters", kind: "number", def: 25, min: 0, max: 95, step: 5,
+      help: () => (Settings.get("landing_aim") === "stock"
+        ? "The chance that stock is there when you land."
+        : "The chance that stock is there when you land on a run that buys at once.")
+        + " Lower finds more runs. Higher is safer." },
+    { name: "landing_floor", group: "landing", kind: "number", def: 25, min: 0, max: 95, step: 5,
       unit: "%", sync: "landing_floor", pct: true,
       label: "Stock left when you land",
       help: "The share of a full shelf that must still be there." },
@@ -780,7 +787,7 @@ const Settings = (() => {
     return out;
   }
 
-  const SHARED_GROUPS = ["configs", "filters"];
+  const SHARED_GROUPS = ["configs", "landing", "filters"];
   const OWN = ["travel_type", "capacity", "extra_slots", "extra_type"];
   const planRows = () => SCHEMA.filter((r) => SHARED_GROUPS.includes(r.group) && !r.hidden);
   const assistRows = () => SCHEMA.filter((r) => r.group === "assist");
@@ -888,8 +895,7 @@ const Settings = (() => {
   }
 
   function aimAtRestock() {
-    const aim = get("landing_aim");
-    return aim === "restock" || (aim === "auto" && !!get("assist_kit").hosp);
+    return get("landing_aim") === "restock";
   }
 
   function planCountries() {
@@ -903,8 +909,122 @@ const Settings = (() => {
     planCountries, aimAtRestock,
     MAX_PRESETS, MAX_PRESET_NAME, presets, applyPresets, savePreset, loadPreset, renamePreset, currentPreset, presetMatches,
     deletePreset,
-    groups: () => ["account", "configs", "filters", "alerts", "options"],
+    groups: () => ["account", "configs", "landing", "filters", "alerts", "options"],
   };
+})();
+
+const Bazaar = (() => {
+  "use strict";
+
+  const BASE = "https://weav3r.dev/api/marketplace";
+  const BOOK_ROWS = 10;
+  const LOWEST_MS = 5 * 60_000;
+  const BOOK_MS = 10 * 60_000;
+  const RETRY_MS = 60_000;
+  const GAP_MS = 1_500;
+  const REFUSED_MS = 10 * 60_000;
+
+  let lowestMap = null;
+  let lowestAt = 0;
+  let lowestTried = 0;
+  let lowestBusy = null;
+  const books = new Map();
+  let chain = Promise.resolve();
+  let lastSent = 0;
+  let refusedUntil = 0;
+
+  function get(url) {
+    return new Promise((resolve) => {
+      Env.net({
+        method: "GET", url, timeout: 20_000,
+        onload: (res) => {
+          let body = null;
+          try { body = JSON.parse(res.responseText); } catch {}
+          resolve({ status: res.status, body });
+        },
+        onerror: () => resolve({ status: 0, body: null }),
+        ontimeout: () => resolve({ status: -1, body: null }),
+      });
+    });
+  }
+
+  const refused = () => Date.now() < refusedUntil;
+
+  function heed(status) {
+    if (status === 403 || status === 429) refusedUntil = Date.now() + REFUSED_MS;
+  }
+
+  async function readLowest() {
+    lowestTried = Date.now();
+    const r = await get(BASE);
+    heed(r.status);
+    const items = r.status === 200 && r.body && Array.isArray(r.body.items) ? r.body.items : null;
+    if (!items) return;
+    const out = new Map();
+    for (const it of items) {
+      const id = Number(it.item_id);
+      const low = Number(it.lowest_price);
+      if (id > 0 && low > 0) out.set(id, low);
+    }
+    lowestMap = out;
+    lowestAt = Date.now();
+  }
+
+  function lowest() {
+    const now = Date.now();
+    if (lowestMap && now - lowestAt < LOWEST_MS) return Promise.resolve(lowestMap);
+    if (refused() || !Env.visible() || now - lowestTried < RETRY_MS) return Promise.resolve(lowestMap);
+    if (!lowestBusy) lowestBusy = readLowest().finally(() => { lowestBusy = null; });
+    return lowestBusy.then(() => lowestMap);
+  }
+
+  const lowestOf = (id) => (lowestMap && lowestMap.get(Number(id))) || null;
+
+  function clean(rows) {
+    const out = [];
+    for (const l of rows) {
+      const price = Number(l && l.price);
+      const quantity = Number(l && l.quantity);
+      if (!(price > 0 && quantity > 0)) continue;
+      const seller = Number(l.player_id);
+      out.push({ price, quantity, player_id: seller > 0 ? seller : null,
+                 player_name: typeof l.player_name === "string" && l.player_name ? l.player_name : null });
+    }
+    return out.sort((a, b) => a.price - b.price || a.quantity - b.quantity);
+  }
+
+  function cached(id) {
+    const b = books.get(Number(id));
+    return b && Date.now() - b.at < BOOK_MS ? b.rows : null;
+  }
+
+  async function readBook(id) {
+    lastSent = Date.now();
+    const r = await get(BASE + "/" + Number(id) + "?limit=" + BOOK_ROWS);
+    heed(r.status);
+    if (r.status !== 200 || !r.body || !Array.isArray(r.body.listings)) return null;
+    const rows = clean(r.body.listings);
+    books.set(Number(id), { at: Date.now(), rows });
+    return rows;
+  }
+
+  function book(id, now) {
+    const hit = cached(id);
+    if (hit) return Promise.resolve(hit);
+    if (refused()) return Promise.resolve(null);
+    if (now) return readBook(id);
+    const run = chain.then(async () => {
+      if (cached(id)) return cached(id);
+      if (refused() || !Env.visible()) return null;
+      const wait = lastSent + GAP_MS - Date.now();
+      if (wait > 0) await new Promise((done) => setTimeout(done, wait));
+      return readBook(id);
+    });
+    chain = run.catch(() => null);
+    return run;
+  }
+
+  return { lowest, lowestOf, book, cached, refused };
 })();
 
 const Oracle = (() => {
@@ -913,7 +1033,7 @@ const Oracle = (() => {
   const HOST = "https://torn-oracle.duckdns.org";
   const PREFIX = "/api/v1";
 
-  const SCRIPT_VERSION = "2.6.22";
+  const SCRIPT_VERSION = "2.6.23";
 
   let backoffUntil = 0;
   let consecutiveFailures = 0;
@@ -1067,9 +1187,6 @@ const Oracle = (() => {
   const itemStock = (itemId) =>
     get("/item/" + Number(itemId) + "/stock").then((r) => r.data);
 
-  const itemBazaar = (itemId) =>
-    get("/item/" + Number(itemId) + "/bazaar").then((r) => r.data);
-
   const dials = (q) => {
     q.set("floor", String(Settings.get("landing_floor") / 100));
     q.set("target", String(Settings.get("landing_target") / 100));
@@ -1077,9 +1194,10 @@ const Oracle = (() => {
     return q;
   };
 
-  const forecasts = (code, { travel, landAt }) => {
+  const forecasts = (code, { travel, landAt, wait }) => {
     const q = dials(new URLSearchParams({ travel }));
     if (landAt) q.set("land_at", String(Math.floor(landAt / 1000)));
+    if (wait !== undefined) q.set("aim", wait ? "1" : "0");
     return get("/forecasts/" + encodeURIComponent(code) + "?" + q).then((r) => r.data);
   };
 
@@ -1144,7 +1262,7 @@ const Oracle = (() => {
   return {
     HOST, SCRIPT_VERSION, OracleError,
     haveToken, health, friendly,
-    me, countries, shop, stockHistory, itemStock, itemBazaar, forecasts, board, exports, announcements,
+    me, countries, shop, stockHistory, itemStock, forecasts, board, exports, announcements,
     watches, addWatch, removeWatch,
     tokensList, tokenCreate, tokenDelete,
     putTrip, clearTrip, heartbeat, shareStock,
@@ -3992,8 +4110,8 @@ function plannerCore() {
     return a[a.length - 1];
   }
 
-  function windowAt(prep, at) {
-    for (const w of prep.windows) if (w.start <= at && at < w.end) return w;
+  function stockWindowAt(prep, at) {
+    for (const w of prep.windows) if (!w.wait && w.start <= at && at < w.end) return w;
     return null;
   }
 
@@ -4011,9 +4129,8 @@ function plannerCore() {
 
   const EMPTY_SHELF = { taken: null };
 
-  function shelfKey(prep, land) {
-    const w = windowAt(prep, land);
-    return prep.country + "|" + prep.itemId + "|" + (w ? w.start : "-");
+  function shelfKey(prep, win) {
+    return prep.country + "|" + prep.itemId + "|" + win.refill;
   }
 
   function shelfTaken(shelf, key) {
@@ -4043,11 +4160,10 @@ function plannerCore() {
     return idleMs >= MIN_FILL_GAP_MS + FILL_SLACK_MS ? idleMs : 0;
   }
 
-  function specFromLanding(prep, t, cfg, cash, kind, land, oneway, shelf) {
+  function specFromLanding(prep, t, cfg, cash, kind, land, oneway, shelf, win) {
     let depart = land - prep.flightMs;
     if (depart < t) { depart = t; land = t + prep.flightMs; }
-    const win = windowAt(prep, land);
-    if (!win) return null;
+    if (!win || land < win.start || land >= win.end) return null;
     const homeAgain = (win.wait ? win.end : land) + prep.flightMs;
     if ((oneway ? land : homeAgain) > cfg.endTime) return null;
 
@@ -4066,7 +4182,7 @@ function plannerCore() {
     const stock = s.shelf === null ? null : Math.max(1, Math.round(s.shelf));
     let buyCap = null;
     if (shelf.taken && stock !== null) {
-      const taken = shelfTaken(shelf, shelfKey(prep, land));
+      const taken = shelfTaken(shelf, shelfKey(prep, win));
       if (taken) {
         const remaining = stock - taken;
         if (remaining < 1) return null;
@@ -4091,7 +4207,7 @@ function plannerCore() {
       ? win.start : null;
 
     return {
-      rate, profit, prep, kind, depart, land, homeAgain,
+      rate, profit, prep, kind, depart, land, homeAgain, win,
       restock: target, idle, units, oneway,
       landBy: win.end,
       latestDepart: win.end - prep.flightMs,
@@ -4114,7 +4230,8 @@ function plannerCore() {
         if (seen.has(land)) continue;
         seen.add(land);
         if (prep.selloutAt !== null && prep.selloutAt <= land) continue;
-        const spec = specFromLanding(prep, t, cfg, cash, kind, land, oneway, shelf);
+        const spec = specFromLanding(prep, t, cfg, cash, kind, land, oneway, shelf,
+                                     stockWindowAt(prep, land));
         if (spec && (!best || spec.rate > best.rate)) best = spec;
       }
       return best ? [best] : [];
@@ -4134,7 +4251,7 @@ function plannerCore() {
       for (const land of lands) {
         if (seen.has(land)) continue;
         seen.add(land);
-        const spec = specFromLanding(prep, t, cfg, cash, kind, land, oneway, shelf);
+        const spec = specFromLanding(prep, t, cfg, cash, kind, land, oneway, shelf, w);
         if (!spec) continue;
         if (first === null) first = spec;
         if (!best || spec.rate > best.rate) best = spec;
@@ -4173,7 +4290,7 @@ function plannerCore() {
         const nextCash = cash === null ? null : cash + spec.profit;
         const [sub, subSeq] = bestSequence(
           preps, spec.homeAgain, cfg, nextCash, depth - 1,
-          shelfBooked(shelf, shelfKey(spec.prep, spec.land), spec.units));
+          shelfBooked(shelf, shelfKey(spec.prep, spec.win), spec.units));
         total = spec.profit + sub;
         seq = [spec, ...subSeq];
       }
@@ -4219,7 +4336,31 @@ function plannerCore() {
     return best;
   }
 
+  function dayTotal(day) {
+    return day.reduce((n, s) => n + s.profit, 0);
+  }
+
+  function withoutWaits(preps) {
+    const out = [];
+    for (const prep of preps) {
+      const windows = prep.windows.filter((w) => !w.wait);
+      if (windows.length) out.push(Object.assign({}, prep, { windows }));
+    }
+    return out;
+  }
+
   function planDay(preps, cfg, forced) {
+    let best = planRun(preps, cfg, forced, preps);
+    if (!preps.some((prep) => prep.windows.some((w) => w.wait))) return best;
+    const plain = withoutWaits(preps);
+    for (const fillers of [plain, preps]) {
+      const day = planRun(plain, cfg, forced, fillers);
+      if (dayTotal(day) > dayTotal(best)) best = day;
+    }
+    return best;
+  }
+
+  function planRun(preps, cfg, forced, fillers) {
     const sorties = [];
     let t = cfg.now;
     let cash = cfg.cash;
@@ -4230,11 +4371,11 @@ function plannerCore() {
       if (pending) {
         let next = pending;
         if (pending.depart - t >= MIN_FILL_GAP_MS) {
-          next = fillGap(preps, t, cfg, cash, pending, shelf) || pending;
+          next = fillGap(fillers, t, cfg, cash, pending, shelf) || pending;
         }
         if (next === pending) pending = null;
         sorties.push(next);
-        shelf = shelfBooked(shelf, shelfKey(next.prep, next.land), next.units);
+        shelf = shelfBooked(shelf, shelfKey(next.prep, next.win), next.units);
         t = next.homeAgain;
         if (cash !== null) cash += next.profit;
         continue;
@@ -4249,10 +4390,10 @@ function plannerCore() {
       if (!seq.length) break;
       let first = seq[0];
       if (first.idle >= MIN_FILL_GAP_MS) {
-        first = fillGap(preps, t, passCfg, cash, first, shelf) || first;
+        first = fillGap(fillers, t, passCfg, cash, first, shelf) || first;
       }
       sorties.push(first);
-      shelf = shelfBooked(shelf, shelfKey(first.prep, first.land), first.units);
+      shelf = shelfBooked(shelf, shelfKey(first.prep, first.win), first.units);
       t = first.homeAgain;
       if (cash !== null) cash += first.profit;
     }
@@ -4299,6 +4440,7 @@ function plannerCore() {
           start: Date.parse(w.land_at),
           end: Date.parse(w.land_by),
           wait: w.wait === true,
+          refill: w.refill,
           anchors: w.anchors.map((a) => ({
             at: Date.parse(a.at),
             hit: a.hit,
@@ -4350,9 +4492,8 @@ function plannerCore() {
       routes.add(route(day));
       days.push(day);
     }
-    const total = (day) => day.reduce((n, s) => n + s.profit, 0);
     return days.filter((day) => day.length)
-      .sort((a, b) => total(b) - total(a))
+      .sort((a, b) => dayTotal(b) - dayTotal(a))
       .map((day) => schedule(day, cfg));
   }
 
@@ -4373,6 +4514,7 @@ function plannerCore() {
       unit_margin: s.prep.margin,
       expected_profit: s.profit,
       land_by: s.landBy,
+      wait: s.win.wait,
       hit: s.hit,
       one_way: !!s.oneWay,
       dose: clear !== null && s.depart === clear,
@@ -7105,11 +7247,11 @@ const ViewPlan = (() => {
     }).then(() => Panel.refresh("plan"));
   }
 
-  function loadLanding(code, itemId, arrivalAt) {
-    const key = code + "|" + itemId + "|" + Math.floor(arrivalAt / 60_000);
+  function loadLanding(code, itemId, arrivalAt, wait) {
+    const key = code + "|" + itemId + "|" + Math.floor(arrivalAt / 60_000) + "|" + wait;
     if (landing && landing.key === key) return landing;
     landing = { key, loading: true };
-    Oracle.forecasts(code, { travel: Settings.get("travel_type"), landAt: arrivalAt })
+    Oracle.forecasts(code, { travel: Settings.get("travel_type"), landAt: arrivalAt, wait })
       .then((batch) => {
         const at = (batch.at_landing || {})[String(itemId)];
         landing = at ? { key, hit: at.hit, shelf: at.shelf, wait: !!at.wait } : { key, failed: true };
@@ -7242,7 +7384,7 @@ const ViewPlan = (() => {
       const progress = Math.min(1, Math.max(0, (now - from) / Math.max(1, land - from)));
       const sub = offPlan
         ? "Off plan. Torn Oracle re-plans when you are home."
-        : "Then buy " + what + "." + landingText(code, leg.item_id, rt.arrivalAt);
+        : "Then buy " + what + "." + landingText(code, leg.item_id, rt.arrivalAt, leg.wait);
       return card(Fmt.countdown(land - now), "until you land", "Landing in " + where,
         sub, "", null, { live: "countdown", to: land, progress });
     }
@@ -7272,9 +7414,13 @@ const ViewPlan = (() => {
     return "";
   }
 
-  function landingText(code, itemId, arrivalAt) {
+  function chanceText(leg) {
+    return Fmt.hitPct(leg.hit) + (leg.wait ? "% catch chance" : "% confidence");
+  }
+
+  function landingText(code, itemId, arrivalAt, wait) {
     if (!arrivalAt || arrivalAt <= Date.now() || !Oracle.haveToken()) return "";
-    const got = loadLanding(code, itemId, arrivalAt);
+    const got = loadLanding(code, itemId, arrivalAt, wait);
     if (got.loading || got.failed) return "";
     if (got.wait) return " " + Fmt.hitPct(got.hit) + "% catch chance for the restock.";
     return " " + Fmt.hitPct(got.hit) + "% confidence at landing"
@@ -7487,7 +7633,7 @@ const ViewPlan = (() => {
       const note = rt.flewTo ? " · not " + Fmt.esc(Data.name(leg.country))
         : bought > 0 && rt.item ? " · planned " + Fmt.esc(rt.item.swappedFrom) : "";
       const conf = (rt.status === "pending" || rt.status === "enroute") && typeof leg.hit === "number"
-        ? " · " + Fmt.esc(Fmt.hitPct(leg.hit)) + "% confidence" : "";
+        ? " · " + Fmt.esc(chanceText(leg)) : "";
       const exp = rt.status === "pending" ? ViewExports.bestFor(leg.country) : null;
       const take = exp ? `<span class="o-sub">Take ${Fmt.esc(exp.units)} x ${Fmt.esc(exp.name)} `
         + `<span class="go">+${Fmt.esc(Fmt.money(exp.profit))}</span></span>` : "";
@@ -7534,7 +7680,7 @@ const ViewPlan = (() => {
           <span class="clock">${Fmt.esc(Fmt.clock(leg.depart))}</span>
           <span>${Fmt.esc(leg.units)} x ${Fmt.esc(leg.item_name)}
             <span class="o-sub">${Flags.place(leg.country)}${typeof leg.hit === "number"
-              ? " · " + Fmt.esc(Fmt.hitPct(leg.hit)) + "% confidence" : ""}</span></span>
+              ? " · " + Fmt.esc(chanceText(leg)) : ""}</span></span>
         </li>`).join("");
       return `<div class="o-choice">
         <div class="o-choice-head">
@@ -8263,7 +8409,7 @@ const ViewShops = (() => {
       return clock + `<span class="o-sub">${f.shelf === null ? "" :
         Fmt.esc(Fmt.count(f.shelf)) + " on shelf · "}${Fmt.esc(pct)}% confidence</span>`;
     }
-    const w = f.upcoming && f.upcoming[0];
+    const w = f.upcoming && f.upcoming.find((u) => u.wait);
     const missed = !!w && at > Date.parse(w.land_at) + 60_000;
     const tone = pct >= 85 ? "" : pct >= 70 ? "warn" : "bad";
     const chance = pct + "% catch chance";
@@ -8988,7 +9134,7 @@ const ViewItems = (() => {
       const [mkt, stock, bazaar] = await Promise.allSettled([
         Torn.itemMarket(entry.id, LISTINGS),
         Oracle.haveToken() ? Oracle.itemStock(entry.id) : Promise.resolve(null),
-        Oracle.haveToken() ? Oracle.itemBazaar(entry.id) : Promise.resolve(null),
+        Bazaar.book(entry.id, true),
       ]);
       result = {
         entry,
@@ -9145,14 +9291,12 @@ const ViewItems = (() => {
     const cols = (first) => `<th>${first}</th><th class="num">Price</th><th class="num">Amount</th>`;
 
     let bazaars;
-    if (!Oracle.haveToken()) {
-      bazaars = `<div class="o-note">Sign in with a free account in Settings to see bazaar listings.</div>`;
-    } else if (!r.bazaar || !Array.isArray(r.bazaar.listings)) {
+    if (!r.bazaar) {
       bazaars = `<div class="o-note is-warn">Bazaar listings are not available right now.</div>`;
-    } else if (!r.bazaar.listings.length) {
+    } else if (!r.bazaar.length) {
       bazaars = `<div class="o-note">No bazaar lists this item.</div>`;
     } else {
-      bazaars = table(cols("Seller"), r.bazaar.listings.map((l) => cells(
+      bazaars = table(cols("Seller"), r.bazaar.slice(0, LISTINGS).map((l) => cells(
         l.player_id
           ? out("https://www.torn.com/bazaar.php?userId=" + Number(l.player_id),
                 Fmt.esc(l.player_name || "Player " + l.player_id))
@@ -9199,7 +9343,8 @@ const ViewSettings = (() => {
   const SECTIONS = {
     account: ["Account", "Torn key, Torn Oracle account, Discord"],
     configs: ["Travel configs", "Travel method, suitcase, timing, selling"],
-    filters: ["Travel filters", "Countries, categories, items, price, profit, confidence"],
+    landing: ["Landing", "Landing time, confidence, stock left"],
+    filters: ["Travel filters", "Countries, categories, items, price, profit"],
     alerts: ["Alerts", "Browser and Discord"],
     options: ["Options", "Minimal view, clock, stock sharing, trip history, presets"],
   };
@@ -9261,11 +9406,12 @@ const ViewSettings = (() => {
     </details>`;
   }
 
-  function row(label, help, ctl, cls, name) {
+  function row(label, help, ctl, cls, name, warn) {
     return `<div class="o-row${cls ? " " + cls : ""}"${name ? ` data-row="${name}"` : ""}>
       <span class="o-row-text">
         <span class="o-row-label">${label}</span>
         ${help ? `<span class="o-row-help">${help}</span>` : ""}
+        ${warn ? `<span class="o-note is-warn" style="display:block;margin-top:2px">${warn}</span>` : ""}
       </span>
       ${ctl ? `<span class="o-row-ctl">${ctl}</span>` : ""}
     </div>`;
@@ -9274,7 +9420,9 @@ const ViewSettings = (() => {
   function field(r) {
     const cls = r.kind === "codes" || r.kind === "types" || r.kind === "picks" ? "is-stack"
       : r.kind === "choice" ? "is-wrap" : "";
-    return row(Fmt.esc(r.label), r.help ? Fmt.esc(r.help) : "", control(r), cls, r.name);
+    const help = typeof r.help === "function" ? r.help() : r.help;
+    const warn = r.warn ? r.warn() : "";
+    return row(Fmt.esc(r.label), help ? Fmt.esc(help) : "", control(r), cls, r.name, warn && Fmt.esc(warn));
   }
 
   function control(r) {
@@ -10029,7 +10177,7 @@ const ViewSettings = (() => {
 
   const STRUCTURAL = ["capacity", "extra_slots", "extra_type", "haircut_pct", "sell_to", "travel_type", "end_hours", "min_margin",
                       "max_cost", "plan_countries", "item_types", "plan_items", "landing_target",
-                      "landing_floor", "drug_priority", "max_drug_wait"];
+                      "landing_floor", "landing_aim", "drug_priority", "max_drug_wait"];
 
   function afterChange(name) {
     Panel.applyTheme();
@@ -10056,9 +10204,11 @@ const ViewExports = (() => {
   "use strict";
 
   const FOLD_KEY = "export_folded";
+  const TOP_LISTINGS = 5;
 
   let data = null;
   let loading = false;
+  let refining = false;
   let error = null;
   let failedAt = 0;
   const folded = new Set(Env.read(FOLD_KEY, []));
@@ -10072,7 +10222,7 @@ const ViewExports = (() => {
     Panel.refresh("exports");
     try {
       const payload = await Oracle.exports();
-      data = { rows: payload.exports || [], at: Date.now() };
+      data = { offers: payload.offers || [], at: Date.now() };
     } catch (err) {
       error = err.message;
       failedAt = Date.now();
@@ -10081,12 +10231,60 @@ const ViewExports = (() => {
       Panel.refresh();
       Assist.paint();
     }
+    refine();
+  }
+
+  function repaint() {
+    Panel.refresh("exports");
+    Assist.paint();
+  }
+
+  async function refine() {
+    if (refining || !data) return;
+    refining = true;
+    try {
+      if (await Bazaar.lowest()) repaint();
+      const ids = [...new Set(data.offers.filter((o) => {
+        const low = Bazaar.lowestOf(o.item_id);
+        return low !== null && low < o.pays && !Bazaar.cached(o.item_id);
+      }).map((o) => o.item_id))];
+      for (const id of ids) {
+        if (Bazaar.refused() || !Env.visible()) break;
+        if (await Bazaar.book(id)) repaint();
+      }
+    } finally {
+      refining = false;
+    }
+  }
+
+  function priced(o) {
+    const book = Bazaar.cached(o.item_id);
+    if (book && book.length) {
+      const top = book.slice(0, TOP_LISTINGS);
+      return Object.assign({}, o, {
+        cost: Math.round(top.reduce((sum, l) => sum + l.price, 0) / top.length),
+        market: false,
+        listed: book.reduce((sum, l) => sum + (l.price < o.pays ? l.quantity : 0), 0),
+      });
+    }
+    const low = Bazaar.lowestOf(o.item_id);
+    return Object.assign({}, o, low
+      ? { cost: low, market: false, listed: null }
+      : { cost: o.market_value, market: true, listed: null });
+  }
+
+  function priceRows() {
+    if (!data) return [];
+    return data.offers.map(priced)
+      .filter((r) => r.pays > r.cost)
+      .map((r) => Object.assign(r, { margin: r.pays - r.cost }))
+      .sort((a, b) => b.margin - a.margin || a.country.localeCompare(b.country) || a.item_id - b.item_id);
   }
 
   function bestFor(country) {
     load();
     if (!data) return null;
-    const row = data.rows.find((r) => r.country === country);
+    const row = priceRows().find((r) => r.country === country);
     if (!row) return null;
     const units = Settings.get("capacity");
     return { id: row.item_id, name: row.name, units, profit: row.margin * units };
@@ -10108,8 +10306,6 @@ const ViewExports = (() => {
       (b === next) - (a === next) || y[0].margin - x[0].margin);
   }
 
-  const market = (r) => r.cost_source === "market";
-
   function countryHead(code, rows, cap) {
     const open = !folded.has(code);
     return `<tr class="o-cat${open ? "" : " is-folded"}"><td colspan="4">
@@ -10130,7 +10326,7 @@ const ViewExports = (() => {
     if (loading && !data) { el.innerHTML = `<div class="o-empty">Reading the shops…</div>`; return; }
     if (error) { el.innerHTML = `<div class="o-note is-warn">${Fmt.esc(error)}</div>`; return; }
     if (!data) { el.innerHTML = `<div class="o-empty">Nothing loaded yet.</div>`; load(); return; }
-    const rows = data.rows;
+    const rows = priceRows();
     if (!rows.length) {
       el.innerHTML = `<div class="o-empty">No foreign shop pays more than bazaars charge in Torn right now.</div>`;
       return;
@@ -10147,20 +10343,20 @@ const ViewExports = (() => {
     const body = byCountry(rows, next).map(([code, group]) => countryHead(code, group, cap)
       + (folded.has(code) ? "" : group.map((r) => `<tr${code === next ? ' class="leg-live"' : ""}>
         <td>${Fmt.esc(r.name)}</td>
-        <td class="num">${Fmt.esc(Fmt.price(r.pays))}<span class="o-sub">${market(r) ? "market" : "bazaars"} ${Fmt.esc(Fmt.price(r.cost))}</span></td>
+        <td class="num">${Fmt.esc(Fmt.price(r.pays))}<span class="o-sub">${r.market ? "market" : "bazaars"} ${Fmt.esc(Fmt.price(r.cost))}</span></td>
         <td class="num"><span class="go">+${Fmt.esc(Fmt.price(r.margin))}</span>
           <span class="o-sub">${Fmt.esc(Fmt.money(r.margin * cap))} for ${Fmt.esc(Fmt.count(cap))}</span></td>
-        <td class="num">${market(r) ? "-" : Fmt.esc(Fmt.count(r.listed))}</td>
+        <td class="num">${r.listed === null ? "-" : Fmt.esc(Fmt.count(r.listed))}</td>
       </tr>`).join(""))).join("");
-    const fallback = rows.some(market)
+    const fallback = rows.some((r) => r.market)
       ? `<div class="o-note is-warn">Bazaars cannot be read right now. Items without bazaar prices use Torn's market value.</div>`
       : "";
     el.innerHTML = `${fallback}${head}<div class="o-scroll"><table>
         <thead><tr><th>Item</th><th class="num">Shop pays</th><th class="num">Profit</th>
-          <th class="num" title="Units under the shop price in the 25 cheapest bazaar listings">Listed</th></tr></thead>
+          <th class="num" title="Units under the shop price in the 10 cheapest bazaar listings">Listed</th></tr></thead>
         <tbody>${body}</tbody></table></div>
       <div class="o-note">Buy from bazaars in Torn and sell to the shop abroad. Bazaar price is the
-        average of the 5 cheapest listings.</div>`;
+        average of the 5 cheapest listings on TornW3B.</div>`;
     for (const btn of el.querySelectorAll('[data-act="fold"]')) {
       btn.addEventListener("click", () => {
         const code = btn.dataset.country;
@@ -10752,6 +10948,10 @@ const Assist = (() => {
       return selectStep(f);
     }
     const step = nextStep(f);
+    if (step && f.mode === "abroad" && !f.carried && f.kit && (f.kit.hosp || f.kit.med)
+        && (step.act === "buy" || step.act === "fly")) {
+      return Object.assign({}, step, { act: "bag", label: "Read your bag", note: "Next: " + step.label + "." });
+    }
     if (!step || f.slotsKnown !== false) return step;
     if (step.act === "use" || step.act === "sell") {
       return Object.assign({}, step, { act: "bag", label: "Read your bag", note: "Next: " + step.label + "." });
@@ -10867,6 +11067,12 @@ const Assist = (() => {
     };
 
     if (f.hospital) {
+      const hospEnd = Page.hospitalUntil();
+      if (!ready && hospLeft > 0 && hospEnd && hospEnd - Date.now() < 120_000) {
+        return { act: "use", ref: kit.hosp, skip: "hosp", urgent: true, label: "Self-hosp again",
+                 note: "Hospital ends in " + Math.max(0, Math.round((hospEnd - Date.now()) / 1000))
+                   + " s, before the restock." };
+      }
       if (!ready) return { label: watching, note: want + room - free + " slots to fill.", ready, watch: true };
       if (meds > 0) {
         return { act: "use", ref: kit.med, ready, skip: "med",
@@ -10883,13 +11089,19 @@ const Assist = (() => {
     if (toSell) return sale();
 
     if (room === 0 && f.medOut && !f.bought) return { label: "Your bag is full", ready };
-    if (room === 0 && !(hospLeft && meds)) {
+    const stocked = shelves.some((x) => x.row.stock > 0 && x.row.price > 0);
+    if (room === 0 && !(meds && (hospLeft || stocked))) {
       return { act: "fly", label: "Fly home", note: "Your bag is full.", ready };
     }
 
     if (hospLeft && meds > 0) {
       return { act: "use", ref: kit.hosp, ready, skip: "hosp",
                label: "Self-hosp", note: "Frees the trip kit's slots, med out right after, then buy." };
+    }
+    // Fork : med-out encore en valise hors de l'hôpital (sortie naturelle) : l'utiliser libère sa place
+    if (meds > 0 && stocked) {
+      return { act: "use", ref: kit.med, ready, skip: "med",
+               label: "Use " + kit.med.name, note: "Frees its slot, then buy." };
     }
     const step = buy();
     if (step) return step;
@@ -11091,7 +11303,15 @@ const Assist = (() => {
     } catch {}
   }
 
+  let forkUrgent = false;
+
   function noticeReady(step) {
+    const urgent = !!(step && step.urgent);
+    if (urgent && !forkUrgent && Settings.get("alerts_on")) {
+      beep();
+      Env.toast("Hospital ending", (step.label + ". " + (step.note || "")).trim());
+    }
+    forkUrgent = urgent;
     const ready = !!(step && step.ready);
     if (ready && !wasReady && !alerted) {
       alerted = true;
@@ -11358,6 +11578,9 @@ const ViewAssist = (() => {
       <div class="o-group"><h4>Trip kit</h4>
         <div class="o-field"><span class="o-field-label">Self-hosp item</span>
           ${itemInput("hosp", kit.hosp, "oracle-all-items")}</div>
+        ${kit.hosp && !Settings.aimAtRestock() ? `<p class="o-note is-warn">Assist works with the start
+          of the restock window. Your landing time is set to when stock is likely there.
+          <button type="button" class="o-link" data-act="aim">Land at the start of the restock window</button></p>` : ""}
         <div class="o-field"><span class="o-field-label">Self-hosp items to pack</span>
           <input type="number" data-kit="hosps" min="0" max="${Settings.MAX_MEDS}" step="1"
                  value="${kit.hosps}"></div>
@@ -11515,6 +11738,11 @@ const ViewAssist = (() => {
         if (btn.dataset.act === "track") addTracked(el);
         if (btn.dataset.act === "pack") addExtra(el);
         if (btn.dataset.act === "retry") { error = null; loadCatalogue(); }
+        if (btn.dataset.act === "aim") {
+          Settings.set("landing_aim", "restock");
+          if (Trip.get().active) tell("Re-plan to use the new landing time.");
+          Panel.refresh("assist", true);
+        }
       });
     }
     for (const btn of el.querySelectorAll("[data-drop]")) {
@@ -12676,6 +12904,7 @@ Env.ready().then(function boot() {
   BazaarOpen.start();
   TravelLock.start();
   PresetButton.start();
+  setInterval(() => Assist.paint(), 10_000);  // fin d'hôpital vue même sans changement de la page
   Trip.load();
   Alerts.load();
   Style.install();

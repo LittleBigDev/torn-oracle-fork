@@ -25,6 +25,11 @@ Torn Oracle's own sell prices (since 2.6.18: click a margin to type a price, or 
 
 **Assist** tab, after landing without a self-hosp (to sell your exports first): when your trip kit has med-out items, Assist offers the self-hosp before buying, even if the shop is already restocked. The self-hosp and med-out items free their slots, so you buy a full bag. During the flight, the Self-hosp button is hidden while exports are waiting to be sold: Assist shows "Sell on landing" instead.
 
+**Assist** tab, abroad, three more safety steps:
+- **Self-hosp again**: waiting in hospital for a restock, with less than 2 minutes of hospital left and another self-hosp item in your bag, Assist offers to use it before you are out (beep and notification). It restarts the hospital timer (no stacking), hence the late prompt. Muggers strike within seconds of a natural release. Pack 2 self-hosp items for long waits.
+- **Use the med-out item**: out of hospital (natural release) with a med-out item still in your bag and stock on the shelf, Assist offers to use it first, to free its slot, even when your bag is full.
+- **Read your bag**: when Assist can't see your bag, it can't count the trip kit; it asks to read the bag before offering to buy or fly home.
+
 Travel agency, **TRAVEL** button greyed out and blocked (it can't be clicked) while the trip kit's self-hosp or med-out items (Assist tab) are not all packed: hover it to see what is missing. With no self-hosp nor med-out item set (e.g. a preset without self-hosp), TRAVEL works as usual. A full bag with at least one of the item packed counts as done, as in Assist. Code: `travel_lock.js`, injected into the fork at build time.
 
 Travel agency, **Change preset** button, left of Open bazaar (or of TRAVEL): opens Torn Oracle's panel on the **Settings** tab, unfolds the **Options** section and scrolls to the presets. Code: `preset_button.js`, injected into the fork at build time.
@@ -83,6 +88,11 @@ Onglet **Assist** : quand un objet du kit de voyage ne peut pas être rangé dan
 Onglet **Assist**, section **Trip kit** : la case « When you have none, take kit items from your faction's armoury » (décochée par défaut ; Torn Oracle, lui, s'y rabat) permet d'autoriser l'armurerie. Décochée, le kit ne se prend que dans ton inventaire : s'il en manque, Assist le dit et donne le lien vers l'item market.
 
 Onglet **Assist**, à l'arrivée sans self-hosp (pour vendre d'abord tes exports) : si ton kit a des objets de med-out, Assist propose le self-hosp avant l'achat, même si la boutique est déjà restockée. Self-hosp et med-out libèrent leurs places : tu achètes un sac plein. Pendant le vol, le bouton Self-hosp est masqué tant que des exports attendent d'être vendus : Assist affiche « Sell on landing » à la place.
+
+Onglet **Assist**, à l'étranger, trois sécurités de plus :
+- **Self-hosp again** : en attente d'un restock à l'hôpital, à moins de 2 minutes de la sortie et avec un autre objet de self-hosp dans la valise, Assist propose de l'utiliser avant la sortie (bip et notification). Il remet le compteur d'hôpital à zéro (pas de cumul), d'où la proposition tardive. Les muggers frappent dans les secondes qui suivent une sortie naturelle. Emporter 2 objets de self-hosp pour les longues attentes.
+- **Utiliser le med-out** : sorti de l'hôpital (sortie naturelle) avec un objet de med-out encore dans la valise et du stock en rayon, Assist propose de l'utiliser d'abord, pour libérer sa place, même valise pleine.
+- **Read your bag** : quand Assist ne voit pas ta valise, il ne peut pas compter le trip kit ; il demande de la lire avant de proposer d'acheter ou de rentrer.
 
 Agence de voyage, bouton **TRAVEL** grisé et bloqué (impossible à cliquer) tant que les objets de self-hosp et de med-out du trip kit (onglet Assist) ne sont pas tous rangés : le survoler pour voir ce qui manque. Sans objet de self-hosp ni de med-out configuré (ex. un preset sans self-hosp), TRAVEL fonctionne comme d'habitude. Une valise pleine avec au moins un exemplaire rangé compte comme faite, comme dans Assist. Code : `travel_lock.js`, injecté dans le fork à la génération.
 
