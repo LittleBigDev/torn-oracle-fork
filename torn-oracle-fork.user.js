@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.23-fork
+// @version      2.6.24-fork
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
-// @description  Fork de Torn Oracle: Travel 2.6.23 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
+// @description  Fork de Torn Oracle: Travel 2.6.24 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
 // @author       Ruinbringer
 // @license      GPL-3.0-only
 // @supportURL   https://discord.gg/uCkYscEJzr
@@ -1033,7 +1033,7 @@ const Oracle = (() => {
   const HOST = "https://torn-oracle.duckdns.org";
   const PREFIX = "/api/v1";
 
-  const SCRIPT_VERSION = "2.6.23";
+  const SCRIPT_VERSION = "2.6.24";
 
   let backoffUntil = 0;
   let consecutiveFailures = 0;
@@ -1722,18 +1722,39 @@ const SettingsSync = (() => {
 
   const PULL_MS = 5 * 60_000;
   const RETURN_MS = 30_000;
-  const PUSH_DELAY_MS = 800;
+  const DIRTY_KEY = "settings_dirty";
+  const MARK_KEY = "settings_mark";
 
-  const pending = new Set();
   const SEEDED = new Set(["assist_kit", "assist_track", "assist_auto_track", "assist_best_n",
                           "assist_export", "plan_items", "extra_slots", "extra_type",
                           "own_prices", "price_source", "price_trader", "keep_history"]);
-  let presetsPending = false;
   let pulledAt = 0;
   let pulling = false;
-  let pushTimer = null;
+  let pushRun = null;
+  let again = false;
   let lastError = null;
   let known = false;
+  let marks = 0;
+
+  function dirty() {
+    const d = Env.read(DIRTY_KEY, null);
+    return d && typeof d === "object" && !Array.isArray(d) ? d : {};
+  }
+
+  function mark(names) {
+    if (!names.length) return;
+    const d = dirty();
+    const at = Env.tabId + ":" + (++marks);
+    for (const name of names) d[name] = at;
+    Env.write(DIRTY_KEY, d);
+    Env.write(MARK_KEY, at);
+  }
+
+  function settle(sent) {
+    const d = dirty();
+    for (const [name, at] of Object.entries(sent)) if (d[name] === at) delete d[name];
+    Env.write(DIRTY_KEY, d);
+  }
 
   const rows = () => Settings.SCHEMA.filter((r) => r.sync);
 
@@ -1755,33 +1776,38 @@ const SettingsSync = (() => {
     return v;
   }
 
-  async function push() {
-    clearTimeout(pushTimer);
-    if (!known || !Oracle.haveToken() || (!pending.size && !presetsPending)) return;
-    const names = [...pending];
-    const withPresets = presetsPending;
-    pending.clear();
-    presetsPending = false;
-    const body = {};
-    for (const name of names) {
-      const row = Settings.BY_NAME[name];
-      body[row.sync] = toWire(row, Settings.get(name));
-    }
-    if (withPresets) body.presets = Settings.presets();
-    try {
-      await Oracle.settingsSave(body);
-      pulledAt = Date.now();
-      lastError = null;
-    } catch (err) {
-      const refused = err.status >= 400 && err.status < 500 && err.status !== 429;
-      if (!refused) {
-        names.forEach((n) => pending.add(n));
-        presetsPending = presetsPending || withPresets;
+  function push() {
+    if (pushRun) { again = true; return pushRun; }
+    pushRun = send().finally(() => { pushRun = null; });
+    return pushRun;
+  }
+
+  async function send() {
+    do {
+      again = false;
+      const sent = dirty();
+      const names = Object.keys(sent);
+      if (!known || !Oracle.haveToken() || !names.length) return;
+      Settings.load();
+      const body = {};
+      for (const name of names) {
+        if (name === "presets") { body.presets = Settings.presets(); continue; }
+        const row = Settings.BY_NAME[name];
+        if (row && row.sync) body[row.sync] = toWire(row, Settings.get(name));
       }
-      lastError = err.message;
-      Env.log.warn("settings save failed", err.message);
-    }
-    Bus.emit("sync");
+      try {
+        if (Object.keys(body).length) await Oracle.settingsSave(body);
+        settle(sent);
+        pulledAt = Date.now();
+        lastError = null;
+      } catch (err) {
+        if (err.status >= 400 && err.status < 500 && err.status !== 429) settle(sent);
+        lastError = err.message;
+        Env.log.warn("settings save failed", err.message);
+        again = false;
+      }
+      Bus.emit("sync");
+    } while (again);
   }
 
   async function pull(force) {
@@ -1789,38 +1815,45 @@ const SettingsSync = (() => {
     if (!force && Date.now() - pulledAt < PULL_MS) return;
     pulling = true;
     try {
-      if (known && (pending.size || presetsPending)) await push();
+      if (known && Object.keys(dirty()).length) await push();
+      const before = Env.read(MARK_KEY, null);
       const remote = await Oracle.settingsGet();
-      pulledAt = Date.now();
       lastError = null;
       known = true;
       const havePresets = Object.keys(Settings.presets()).length > 0;
       if (!remote.saved) {
-        rows().forEach((r) => pending.add(r.name));
-        presetsPending = havePresets;
+        mark(rows().map((r) => r.name).concat(havePresets ? ["presets"] : []));
         await push();
         return;
       }
+      if (Env.read(MARK_KEY, null) !== before) {
+        await push();
+        return;
+      }
+      pulledAt = Date.now();
+      const d = dirty();
+      const seed = [];
       const changes = {};
       for (const row of rows()) {
-        if (pending.has(row.name)) continue;
+        if (d[row.name]) continue;
         if (SEEDED.has(row.name) && remote[row.sync] === null
             && JSON.stringify(Settings.get(row.name)) !== JSON.stringify(row.def)) {
-          pending.add(row.name);
+          seed.push(row.name);
           continue;
         }
         const v = fromWire(row, remote[row.sync]);
         if (v !== undefined) changes[row.name] = v;
       }
       const moved = Settings.apply(changes);
-      if (!presetsPending) {
+      if (!d.presets) {
         if (remote.presets === null || remote.presets === undefined) {
-          presetsPending = havePresets && remote.presets === null;
+          if (havePresets && remote.presets === null) seed.push("presets");
         } else if (Settings.applyPresets(remote.presets) && !moved.length) {
           Bus.emit("settings:remote", ["presets"]);
         }
       }
-      if (pending.size || presetsPending) await push();
+      mark(seed);
+      if (Object.keys(dirty()).length) await push();
     } catch (err) {
       lastError = err.message;
       Env.log.warn("settings sync failed", err.message);
@@ -1832,16 +1865,13 @@ const SettingsSync = (() => {
 
   function changed(name) {
     const row = Settings.BY_NAME[name];
-    if (name === "presets") presetsPending = true;
-    else if (!row || !row.sync) return;
-    else pending.add(name);
-    clearTimeout(pushTimer);
-    pushTimer = setTimeout(push, PUSH_DELAY_MS);
+    if (name !== "presets" && !(row && row.sync)) return;
+    mark([name]);
+    push();
   }
 
   function forget() {
-    pending.clear();
-    presetsPending = false;
+    Env.write(DIRTY_KEY, {});
     pulledAt = 0;
     lastError = null;
     known = false;
@@ -1852,7 +1882,7 @@ const SettingsSync = (() => {
   }
 
   function state() {
-    return { lastError, pulledAt, pending: pending.size + (presetsPending ? 1 : 0) };
+    return { lastError, pulledAt, pending: Object.keys(dirty()).length };
   }
 
   return { pull, push, changed, forget, returned, state };
@@ -10484,7 +10514,8 @@ const Assist = (() => {
   }
 
   async function sellItem(ref) {
-    const held = (bagSlots() || []).filter((s) => holds(ref)(s) && s.item.isSellable !== false);
+    const held = (bagSlots() || []).filter((s) => holds(ref)(s) && s.item.isSellable !== false
+                                                 && !s.item.isEquipped);
     if (!held.length || held[0].item.sellValue === 0) {
       return { ok: false, refused: true, message: "This shop does not buy " + ref.name + "." };
     }
@@ -10810,6 +10841,33 @@ const Assist = (() => {
     }
   }
 
+  const NOT_SOLD_BACK = new Set([419, 420, 421]);
+  const SHOP_LIST_MS = 30 * 60_000;
+  let shopList = { code: null, at: 0, ids: null };
+
+  async function loadShopList() {
+    const code = Page.mode() === "abroad" ? countryCode() : null;
+    if (!code || !Oracle.haveToken()) return;
+    if (shopList.code === code && Date.now() - shopList.at < SHOP_LIST_MS) return;
+    shopList = { code, at: Date.now(), ids: shopList.code === code ? shopList.ids : null };
+    try {
+      const shop = await Oracle.shop(code);
+      if (shopList.code !== code) return;
+      shopList.ids = (shop.items || []).map((it) => Number(it.item_id));
+      paint();
+    } catch (err) {
+      shopList.at = Date.now() - SHOP_LIST_MS + 60_000;
+      Env.log.warn("assist shop list failed", err.message);
+    }
+  }
+
+  function buysHere(rows) {
+    const known = shopList.code === countryCode() ? shopList.ids : null;
+    if (!rows.length && !known) return null;
+    const ids = new Set([...rows.map((r) => r.id), ...(known || [])]);
+    return [...ids].filter((id) => !NOT_SOLD_BACK.has(id));
+  }
+
   function bestShown() {
     const b = bestOn() ? best() : null;
     return !!b && b.code === bestCode();
@@ -10858,7 +10916,7 @@ const Assist = (() => {
       try { catalogue = await itemCatalogue(); } catch { notedKey = ""; return; }
       for (const name of names) {
         const it = catalogue.get(name);
-        if (it && it.type !== "Weapon" && it.type !== "Armor") refs.push({ id: it.id, name });
+        if (it) refs.push({ id: it.id, name });
       }
     }
     if (key !== notedKey || JSON.stringify(visit().sell || []) === JSON.stringify(refs)) return;
@@ -10905,6 +10963,9 @@ const Assist = (() => {
       exportOn: Settings.get("assist_export"),
       track: tracked(),
       sell: v.sell || [],
+      buys: mode === "abroad" ? buysHere(now.rows) : null,
+      equipped: mode === "abroad"
+        ? (bagSlots() || []).filter((s) => s.item && s.item.isEquipped).map((s) => s.item.name) : [],
       fill: pick && !kitNames(kit).has(pick.name) && !skipPack.has(pick.name) ? pick : null,
       skipPack: [...skipPack],
       skipped: { hosp: v.noHosp === true, med: v.noMed === true, leave: v.leave === true,
@@ -10969,8 +11030,11 @@ const Assist = (() => {
     const count = (ref) => (ref && f.carried ? f.carried.filter((n) => n === ref.name).length : 0);
     const kit = f.kit || { hosp: null, hosps: 0, med: null, meds: 0, extras: [] };
 
+    const buys = f.mode === "abroad" ? new Set(f.buys || []) : null;
+    const worn = (ref) => (f.equipped || []).filter((n) => n === ref.name).length;
     const selling = (f.sell || [])
-      .map((ref) => ({ ref, n: count(ref) }))
+      .filter((ref) => !buys || buys.has(ref.id))
+      .map((ref) => ({ ref, n: count(ref) - worn(ref) }))
       .filter((x) => x.n > 0);
     const toSell = selling.reduce((sum, x) => sum + x.n, 0);
 
@@ -11378,6 +11442,7 @@ const Assist = (() => {
       return;
     }
     loadBest();
+    if (mode === "abroad") loadShopList();
     const f = facts(seen);
     if (mode === "agency" && f.kit && (f.kit.extras || []).length) loadCatalogue();
     const step = decide(f);
@@ -11482,7 +11547,12 @@ const Assist = (() => {
     if (!byName) {
       const payload = await Torn.items();
       const list = Array.isArray(payload.items) ? payload.items : Object.values(payload.items || {});
-      byName = new Map(list.map((it) => [it.name, { id: Number(it.id), type: Data.itemType(it.type) }]));
+      byName = new Map(list.map((it) => [it.name, {
+        id: Number(it.id),
+        type: Data.itemType(it.type),
+        abroad: !NOT_SOLD_BACK.has(Number(it.id))
+          && ((it.value && it.value.shops) || []).some((sh) => sh.country && sh.country !== "Torn"),
+      }]));
     }
     return byName;
   }
@@ -11494,11 +11564,11 @@ const Assist = (() => {
     let kept = items.filter((name) => extras.has(name)).length;
     const others = items.filter((name) => !extras.has(name) && !used.has(name));
     if (!others.length) return kept;
-    let types;
-    try { types = await itemCatalogue(); } catch { return null; }
+    let catalogue;
+    try { catalogue = await itemCatalogue(); } catch { return null; }
     for (const name of others) {
-      const type = (types.get(name) || {}).type;
-      if (type === "Weapon" || type === "Armor") kept += 1;
+      const it = catalogue.get(name);
+      if (it && !it.abroad) kept += 1;
     }
     return kept;
   }
@@ -11606,8 +11676,8 @@ const ViewAssist = (() => {
           <button type="button" class="o-btn" data-act="pack">Add</button></div>` : ""}
       </div>
       <div class="o-group"><h4>Items to sell abroad</h4>
-        <p class="o-note">When you land, the button sells what you packed. Your trip kit, other
-          items to pack, weapons and armor are kept.</p>
+        <p class="o-note">When you land, the button sells the packed items that the shop there
+          also sells. Your trip kit and other items to pack are kept.</p>
         <p class="o-note">${toggle("assist_export", "Pack the best export for your destination")}</p>
       </div>
       <div class="o-group"><h4>Tracked items</h4>
