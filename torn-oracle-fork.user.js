@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.24-fork
+// @version      2.6.26-fork
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
-// @description  Fork de Torn Oracle: Travel 2.6.24 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
+// @description  Fork de Torn Oracle: Travel 2.6.26 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
 // @author       Ruinbringer
 // @license      GPL-3.0-only
 // @supportURL   https://discord.gg/uCkYscEJzr
@@ -350,9 +350,9 @@ const Data = (() => {
   }
 
   // Fork : taux du bazaar par objet : taux traders Wardogs de la catégorie + 2 points (Car : 92 %)
-  const TAUX_BAZAAR = {"4": 0.82, "8": 0.82, "11": 0.82, "20": 0.82, "26": 0.82, "31": 0.82, "50": 0.82, "63": 0.82, "99": 0.82, "107": 0.27, "108": 0.82, "110": 0.82, "111": 0.82, "159": 0.92, "175": 0.82, "177": 0.82, "178": 0.82, "196": 0.97, "197": 0.97, "198": 0.97, "199": 0.97, "200": 0.97, "201": 0.97, "203": 0.97, "204": 0.97, "205": 0.97, "206": 0.97, "217": 0.82, "218": 0.82, "219": 0.82, "220": 0.97, "221": 0.97, "222": 0.97, "223": 0.82, "224": 0.82, "225": 0.82, "226": 0.97, "227": 0.82, "228": 0.82, "229": 0.97, "230": 0.82, "231": 0.82, "233": 0.82, "234": 0.82, "235": 0.82, "236": 0.82, "237": 0.82, "238": 0.82, "239": 0.97, "240": 0.82, "241": 0.82, "242": 0.97, "243": 0.82, "244": 0.82, "245": 0.82, "246": 0.97, "247": 0.82, "248": 0.82, "249": 0.82, "250": 0.82, "251": 0.82, "252": 0.82, "253": 0.82, "255": 0.82, "256": 0.97, "257": 0.97, "258": 1.0, "259": 0.27, "260": 1.0, "261": 1.0, "262": 0.27, "263": 1.0, "264": 1.0, "265": 0.27, "266": 1.0, "267": 1.0, "268": 1.0, "269": 1.0, "270": 0.27, "271": 1.0, "272": 1.0, "273": 1.0, "274": 1.0, "275": 0.27, "276": 1.0, "277": 1.0, "278": 0.27, "279": 0.27, "280": 0.27, "281": 1.0, "282": 1.0, "294": 0.97, "326": 0.92, "328": 0.92, "332": 0.82, "333": 0.82, "334": 0.82, "335": 0.92, "358": 0.27, "361": 0.92, "381": 0.92, "382": 0.82, "384": 1.0, "385": 1.0, "386": 0.92, "387": 0.82, "388": 0.82, "391": 0.82, "395": 0.82, "397": 0.82, "398": 0.82, "399": 0.82, "400": 0.82, "402": 0.82, "406": 0.27, "407": 0.27, "408": 0.27, "409": 0.27, "410": 0.27, "411": 0.27, "412": 0.27, "413": 0.27, "414": 0.27, "415": 0.27, "416": 0.27, "418": 0.27, "419": 0.92, "420": 0.92, "421": 0.92, "426": 0.97, "427": 0.27, "429": 0.27, "430": 0.27, "431": 0.27, "432": 0.27, "433": 0.27, "434": 0.27, "435": 1.0, "436": 0.27, "437": 0.92, "438": 0.82, "439": 0.82, "612": 0.82, "613": 0.82, "614": 0.82, "615": 0.82, "616": 0.97, "617": 1.0, "618": 1.0, "619": 0.27, "620": 0.27, "621": 0.27, "622": 0.27, "623": 0.27, "624": 0.27, "625": 0.27, "626": 0.27, "640": 0.82, "641": 0.82, "645": 0.82, "651": 0.82, "652": 0.82, "653": 0.82, "654": 0.82, "1125": 0.92, "1246": 0.92, "1249": 0.92, "1264": 0.92, "1333": 0.92, "1348": 0.92, "1361": 0.92, "1429": 0.92, "1462": 0.92, "1466": 0.92, "1482": 0.27, "1483": 0.27, "1484": 0.27, "1485": 0.27, "1486": 0.27, "1487": 0.92, "1488": 0.92, "1489": 0.27, "1490": 0.27, "1491": 0.27, "1492": 0.27, "1493": 0.27, "1494": 0.27, "1495": 0.27, "1496": 0.27, "1497": 0.27, "1498": 0.27, "1499": 0.92, "1500": 0.92, "1501": 0.92, "1502": 0.92, "1503": 0.92, "1504": 0.92};
+  const TAUX_BAZAAR = {"4": 0.82, "8": 0.82, "11": 0.82, "20": 0.82, "26": 0.82, "31": 0.82, "50": 0.82, "63": 0.82, "99": 0.82, "107": 0.27, "108": 0.82, "110": 0.82, "111": 0.82, "159": 0.92, "175": 0.82, "177": 0.82, "178": 0.82, "196": 0.97, "197": 0.97, "198": 0.97, "199": 0.97, "200": 0.97, "201": 0.97, "203": 0.97, "204": 0.97, "205": 0.97, "206": 0.97, "217": 0.82, "218": 0.82, "219": 0.82, "220": 0.97, "221": 0.97, "222": 0.97, "223": 0.82, "224": 0.82, "225": 0.82, "226": 0.97, "227": 0.82, "228": 0.82, "229": 0.97, "230": 0.82, "231": 0.82, "233": 0.82, "234": 0.82, "235": 0.82, "236": 0.82, "237": 0.82, "238": 0.82, "239": 0.97, "240": 0.82, "241": 0.82, "242": 0.97, "243": 0.82, "244": 0.82, "245": 0.82, "246": 0.97, "247": 0.82, "248": 0.82, "249": 0.82, "250": 0.82, "251": 0.82, "252": 0.82, "253": 0.82, "255": 0.82, "256": 0.97, "257": 0.97, "258": 1.0, "259": 0.27, "260": 1.0, "261": 1.0, "262": 0.27, "263": 1.0, "264": 1.0, "265": 0.27, "266": 1.0, "267": 1.0, "268": 1.0, "269": 1.0, "270": 0.27, "271": 1.0, "272": 1.0, "273": 1.0, "274": 1.0, "275": 0.27, "276": 1.0, "277": 1.0, "278": 0.27, "279": 0.27, "280": 0.27, "281": 1.0, "282": 1.0, "294": 0.97, "326": 0.92, "327": 0.92, "328": 0.92, "332": 0.82, "333": 0.82, "334": 0.82, "335": 0.92, "358": 0.27, "361": 0.92, "381": 0.92, "382": 0.82, "384": 1.0, "385": 1.0, "386": 0.92, "387": 0.82, "388": 0.82, "391": 0.82, "395": 0.82, "397": 0.82, "398": 0.82, "399": 0.82, "400": 0.82, "402": 0.82, "406": 0.27, "407": 0.27, "408": 0.27, "409": 0.27, "410": 0.27, "411": 0.27, "412": 0.27, "413": 0.27, "414": 0.27, "415": 0.27, "416": 0.27, "418": 0.27, "419": 0.92, "420": 0.92, "421": 0.92, "426": 0.97, "427": 0.27, "429": 0.27, "430": 0.27, "431": 0.27, "432": 0.27, "433": 0.27, "434": 0.27, "435": 1.0, "436": 0.27, "437": 0.92, "438": 0.82, "439": 0.82, "612": 0.82, "613": 0.82, "614": 0.82, "615": 0.82, "616": 0.97, "617": 1.0, "618": 1.0, "619": 0.27, "620": 0.27, "621": 0.27, "622": 0.27, "623": 0.27, "624": 0.27, "625": 0.27, "626": 0.27, "640": 0.82, "641": 0.82, "643": 0.82, "645": 0.82, "651": 0.82, "652": 0.82, "653": 0.82, "654": 0.82, "1125": 0.92, "1246": 0.92, "1249": 0.92, "1264": 0.92, "1333": 0.92, "1348": 0.92, "1361": 0.92, "1429": 0.92, "1462": 0.92, "1466": 0.92, "1482": 0.27, "1483": 0.27, "1484": 0.27, "1485": 0.27, "1486": 0.27, "1487": 0.92, "1488": 0.92, "1489": 0.27, "1490": 0.27, "1491": 0.27, "1492": 0.27, "1493": 0.27, "1494": 0.27, "1495": 0.27, "1496": 0.27, "1497": 0.27, "1498": 0.27, "1499": 0.92, "1500": 0.92, "1501": 0.92, "1502": 0.92, "1503": 0.92, "1504": 0.92};
   // Fork : boutique de la ville qui rachète l'objet le plus cher (aucune pour le Xanax ou l'ecstasy)
-  const BOUTIQUES = {"4": "Big Al's Gun Shop", "8": "Big Al's Gun Shop", "11": "Big Al's Gun Shop", "20": "Big Al's Gun Shop", "26": "Big Al's Gun Shop", "31": "Big Al's Gun Shop", "50": "Big Al's Gun Shop", "63": "Big Al's Gun Shop", "99": "Big Al's Gun Shop", "107": "TC Clothing", "108": "Big Al's Gun Shop", "110": "Big Al's Gun Shop", "111": "Big Al's Gun Shop", "175": "Big Al's Gun Shop", "177": "Big Al's Gun Shop", "178": "Big Al's Gun Shop", "217": "Big Al's Gun Shop", "218": "Big Al's Gun Shop", "219": "Big Al's Gun Shop", "220": "Big Al's Gun Shop", "221": "Big Al's Gun Shop", "222": "Big Al's Gun Shop", "223": "Big Al's Gun Shop", "224": "Big Al's Gun Shop", "225": "Big Al's Gun Shop", "226": "Big Al's Gun Shop", "227": "Big Al's Gun Shop", "228": "Big Al's Gun Shop", "229": "Big Al's Gun Shop", "230": "Big Al's Gun Shop", "231": "Big Al's Gun Shop", "233": "Big Al's Gun Shop", "234": "Big Al's Gun Shop", "235": "Big Al's Gun Shop", "236": "Big Al's Gun Shop", "237": "Big Al's Gun Shop", "238": "Big Al's Gun Shop", "239": "Big Al's Gun Shop", "240": "Big Al's Gun Shop", "241": "Big Al's Gun Shop", "242": "Big Al's Gun Shop", "243": "Big Al's Gun Shop", "244": "Big Al's Gun Shop", "245": "Big Al's Gun Shop", "246": "Big Al's Gun Shop", "247": "Big Al's Gun Shop", "248": "Big Al's Gun Shop", "249": "Big Al's Gun Shop", "250": "Big Al's Gun Shop", "251": "Big Al's Gun Shop", "252": "Big Al's Gun Shop", "253": "Big Al's Gun Shop", "255": "Big Al's Gun Shop", "256": "Big Al's Gun Shop", "257": "Big Al's Gun Shop", "258": "Bits 'n' Bobs", "259": "Bits 'n' Bobs", "260": "Bits 'n' Bobs", "261": "Bits 'n' Bobs", "262": "Bits 'n' Bobs", "263": "Bits 'n' Bobs", "264": "Bits 'n' Bobs", "265": "Bits 'n' Bobs", "266": "Bits 'n' Bobs", "267": "Bits 'n' Bobs", "268": "Bits 'n' Bobs", "269": "Bits 'n' Bobs", "270": "Bits 'n' Bobs", "271": "Bits 'n' Bobs", "272": "Bits 'n' Bobs", "273": "Bits 'n' Bobs", "274": "Bits 'n' Bobs", "275": "Recycling Center", "276": "Bits 'n' Bobs", "277": "Bits 'n' Bobs", "278": "TC Clothing", "279": "Recycling Center", "280": "Bits 'n' Bobs", "281": "Bits 'n' Bobs", "282": "Bits 'n' Bobs", "294": "Bits 'n' Bobs", "332": "Big Al's Gun Shop", "333": "Big Al's Gun Shop", "334": "Big Al's Gun Shop", "358": "Pawn Shop", "361": "Pharmacy", "384": "Bits 'n' Bobs", "385": "Bits 'n' Bobs", "391": "Big Al's Gun Shop", "395": "Big Al's Gun Shop", "397": "Big Al's Gun Shop", "398": "Big Al's Gun Shop", "399": "Big Al's Gun Shop", "400": "Big Al's Gun Shop", "402": "Big Al's Gun Shop", "406": "Recycling Center", "407": "Bits 'n' Bobs", "408": "Recycling Center", "409": "Recycling Center", "410": "Recycling Center", "411": "Recycling Center", "412": "TC Clothing", "413": "TC Clothing", "414": "TC Clothing", "415": "Recycling Center", "416": "Bits 'n' Bobs", "418": "Recycling Center", "419": "Bits 'n' Bobs", "420": "Bits 'n' Bobs", "421": "Bits 'n' Bobs", "426": "Bits 'n' Bobs", "427": "Bits 'n' Bobs", "429": "Bits 'n' Bobs", "430": "TC Clothing", "431": "Recycling Center", "432": "Recycling Center", "433": "Bits 'n' Bobs", "434": "Recycling Center", "436": "Recycling Center", "438": "Big Al's Gun Shop", "439": "Big Al's Gun Shop", "612": "Big Al's Gun Shop", "613": "Big Al's Gun Shop", "614": "Big Al's Gun Shop", "615": "Big Al's Gun Shop", "616": "Big Al's Gun Shop", "617": "Bits 'n' Bobs", "618": "Bits 'n' Bobs", "619": "Recycling Center", "620": "Recycling Center", "621": "TC Clothing", "622": "TC Clothing", "623": "TC Clothing", "624": "TC Clothing", "625": "TC Clothing", "626": "TC Clothing", "640": "Big Al's Gun Shop", "641": "Big Al's Gun Shop", "645": "Big Al's Gun Shop", "651": "Big Al's Gun Shop", "652": "Big Al's Gun Shop", "653": "Big Al's Gun Shop", "654": "Big Al's Gun Shop", "1249": "Pharmacy", "1482": "Pawn Shop", "1483": "Pharmacy", "1484": "Nikeh Sports", "1485": "Nikeh Sports", "1486": "Jewelry Store", "1489": "Pharmacy", "1490": "Pharmacy", "1491": "Pharmacy", "1492": "Pawn Shop", "1493": "Nikeh Sports", "1494": "Nikeh Sports", "1495": "Jewelry Store", "1496": "Jewelry Store", "1497": "Jewelry Store", "1498": "Nikeh Sports"};
+  const BOUTIQUES = {"4": "Big Al's Gun Shop", "8": "Big Al's Gun Shop", "11": "Big Al's Gun Shop", "20": "Big Al's Gun Shop", "26": "Big Al's Gun Shop", "31": "Big Al's Gun Shop", "50": "Big Al's Gun Shop", "63": "Big Al's Gun Shop", "99": "Big Al's Gun Shop", "107": "TC Clothing", "108": "Big Al's Gun Shop", "110": "Big Al's Gun Shop", "111": "Big Al's Gun Shop", "175": "Big Al's Gun Shop", "177": "Big Al's Gun Shop", "178": "Big Al's Gun Shop", "217": "Big Al's Gun Shop", "218": "Big Al's Gun Shop", "219": "Big Al's Gun Shop", "220": "Big Al's Gun Shop", "221": "Big Al's Gun Shop", "222": "Big Al's Gun Shop", "223": "Big Al's Gun Shop", "224": "Big Al's Gun Shop", "225": "Big Al's Gun Shop", "226": "Big Al's Gun Shop", "227": "Big Al's Gun Shop", "228": "Big Al's Gun Shop", "229": "Big Al's Gun Shop", "230": "Big Al's Gun Shop", "231": "Big Al's Gun Shop", "233": "Big Al's Gun Shop", "234": "Big Al's Gun Shop", "235": "Big Al's Gun Shop", "236": "Big Al's Gun Shop", "237": "Big Al's Gun Shop", "238": "Big Al's Gun Shop", "239": "Big Al's Gun Shop", "240": "Big Al's Gun Shop", "241": "Big Al's Gun Shop", "242": "Big Al's Gun Shop", "243": "Big Al's Gun Shop", "244": "Big Al's Gun Shop", "245": "Big Al's Gun Shop", "246": "Big Al's Gun Shop", "247": "Big Al's Gun Shop", "248": "Big Al's Gun Shop", "249": "Big Al's Gun Shop", "250": "Big Al's Gun Shop", "251": "Big Al's Gun Shop", "252": "Big Al's Gun Shop", "253": "Big Al's Gun Shop", "255": "Big Al's Gun Shop", "256": "Big Al's Gun Shop", "257": "Big Al's Gun Shop", "258": "Bits 'n' Bobs", "259": "Bits 'n' Bobs", "260": "Bits 'n' Bobs", "261": "Bits 'n' Bobs", "262": "Bits 'n' Bobs", "263": "Bits 'n' Bobs", "264": "Bits 'n' Bobs", "265": "Bits 'n' Bobs", "266": "Bits 'n' Bobs", "267": "Bits 'n' Bobs", "268": "Bits 'n' Bobs", "269": "Bits 'n' Bobs", "270": "Bits 'n' Bobs", "271": "Bits 'n' Bobs", "272": "Bits 'n' Bobs", "273": "Bits 'n' Bobs", "274": "Bits 'n' Bobs", "275": "Recycling Center", "276": "Bits 'n' Bobs", "277": "Bits 'n' Bobs", "278": "TC Clothing", "279": "Recycling Center", "280": "Bits 'n' Bobs", "281": "Bits 'n' Bobs", "282": "Bits 'n' Bobs", "294": "Bits 'n' Bobs", "332": "Big Al's Gun Shop", "333": "Big Al's Gun Shop", "334": "Big Al's Gun Shop", "358": "Pawn Shop", "361": "Pharmacy", "384": "Bits 'n' Bobs", "385": "Bits 'n' Bobs", "391": "Big Al's Gun Shop", "395": "Big Al's Gun Shop", "397": "Big Al's Gun Shop", "398": "Big Al's Gun Shop", "399": "Big Al's Gun Shop", "400": "Big Al's Gun Shop", "402": "Big Al's Gun Shop", "406": "Recycling Center", "407": "Bits 'n' Bobs", "408": "Recycling Center", "409": "Recycling Center", "410": "Recycling Center", "411": "Recycling Center", "412": "TC Clothing", "413": "TC Clothing", "414": "TC Clothing", "415": "Recycling Center", "416": "Bits 'n' Bobs", "418": "Recycling Center", "419": "Bits 'n' Bobs", "420": "Bits 'n' Bobs", "421": "Bits 'n' Bobs", "426": "Bits 'n' Bobs", "427": "Bits 'n' Bobs", "429": "Bits 'n' Bobs", "430": "TC Clothing", "431": "Recycling Center", "432": "Recycling Center", "433": "Bits 'n' Bobs", "434": "Recycling Center", "436": "Recycling Center", "438": "Big Al's Gun Shop", "439": "Big Al's Gun Shop", "612": "Big Al's Gun Shop", "613": "Big Al's Gun Shop", "614": "Big Al's Gun Shop", "615": "Big Al's Gun Shop", "616": "Big Al's Gun Shop", "617": "Bits 'n' Bobs", "618": "Bits 'n' Bobs", "619": "Recycling Center", "620": "Recycling Center", "621": "TC Clothing", "622": "TC Clothing", "623": "TC Clothing", "624": "TC Clothing", "625": "TC Clothing", "626": "TC Clothing", "640": "Big Al's Gun Shop", "641": "Big Al's Gun Shop", "643": "Big Al's Gun Shop", "645": "Big Al's Gun Shop", "651": "Big Al's Gun Shop", "652": "Big Al's Gun Shop", "653": "Big Al's Gun Shop", "654": "Big Al's Gun Shop", "1249": "Pharmacy", "1482": "Pawn Shop", "1483": "Pharmacy", "1484": "Nikeh Sports", "1485": "Nikeh Sports", "1486": "Jewelry Store", "1489": "Pharmacy", "1490": "Pharmacy", "1491": "Pharmacy", "1492": "Pawn Shop", "1493": "Nikeh Sports", "1494": "Nikeh Sports", "1495": "Jewelry Store", "1496": "Jewelry Store", "1497": "Jewelry Store", "1498": "Nikeh Sports"};
 
   function bazaarSell(itemId, marketValue) {
     return marketValue > 0 ? marketValue * (TAUX_BAZAAR[itemId] ?? 0.27) : null;
@@ -558,6 +558,8 @@ const Settings = (() => {
       sync: "assist_best_n", label: "How many best items" },
     { name: "assist_export", group: "assist", kind: "bool", def: false, hidden: true,
       sync: "assist_export", label: "Pack the best export" },
+    { name: "assist_sell_extras", group: "assist", kind: "bool", def: false, hidden: true,
+      sync: "assist_sell_extras", label: "Sell other items to pack abroad" },
 
     { name: "collapsed", group: "options", kind: "bool", def: false, hidden: true,
       label: "Panel collapsed" },
@@ -1033,7 +1035,7 @@ const Oracle = (() => {
   const HOST = "https://torn-oracle.duckdns.org";
   const PREFIX = "/api/v1";
 
-  const SCRIPT_VERSION = "2.6.24";
+  const SCRIPT_VERSION = "2.6.26";
 
   let backoffUntil = 0;
   let consecutiveFailures = 0;
@@ -1726,7 +1728,7 @@ const SettingsSync = (() => {
   const MARK_KEY = "settings_mark";
 
   const SEEDED = new Set(["assist_kit", "assist_track", "assist_auto_track", "assist_best_n",
-                          "assist_export", "plan_items", "extra_slots", "extra_type",
+                          "assist_export", "assist_sell_extras", "plan_items", "extra_slots", "extra_type",
                           "own_prices", "price_source", "price_trader", "keep_history"]);
   let pulledAt = 0;
   let pulling = false;
@@ -4448,7 +4450,7 @@ function plannerCore() {
         : it.market_value > 0
           ? it.market_value * (BAZAAR[(it.type || "").trim().toLowerCase()] ?? 0.27) : null;
       // Fork : prix de rachat en ville seulement si une boutique de Torn rachète l'objet (Xanax : aucune)
-      const RACHAT = ["9mm Uzi", "AK-47", "African Violet", "Afro Comb", "Ambergris Lump", "ArmaLite M-15A4", "Axe", "BT MP9", "Banana Orchid", "Bear Gall", "Bearer Bond", "Bikini", "Blowgun", "Bo Staff", "Bottle of Sake", "Bottle of Tequila", "Bushmaster Carbon 15", "Camel Plushie", "Ceibo Flower", "Chain Whip", "Chamois Plushie", "Cherry Blossom", "Chopsticks", "Claymore Mine", "Claymore Sword", "Cobra Derringer", "Coconut Bra", "Combat Boots", "Combat Gloves", "Combat Helmet", "Combat Pants", "Combat Vest", "Compass", "Counterfeit Manga", "Crazy Straw", "Cricket Bat", "Crocus", "Crossbow", "Dahlia", "Dart Board", "Desert Eagle", "Diamond Bladed Knife", "Diving Gloves", "Edelweiss", "Elephant Statue", "Enfield SA-80", "Ephedrine Powder", "Ergotamine Ampoule", "Fire Hydrant", "Fireworks", "Flail", "Flak Jacket", "Flamethrower", "Flare Gun", "Flash Grenade", "Flexible Body Armor", "Flippers", "Frying Pan", "Grenade", "Guandao", "HEG", "Harpoon", "Heather", "Heckler & Koch SL8", "Hockey Stick", "Hydrochloric Acid", "Ice Pick", "Insulin", "Ithaca 37", "Jackhammer", "Jade Buddha", "Jaguar Plushie", "Kabuki Mask", "Kama", "Katana", "Kevlar Gloves", "Knuckle Dusters", "Kodachi", "Large Suitcase", "Leather Bullwhip", "Lion Plushie", "Liquid Body Armor", "Lorcin 380", "M249 SAW", "Macana", "Mag 7", "Maneki Neko", "Mayan Statue", "Medium Suitcase", "Metal Nunchaku", "Minigun", "Model Space Ship", "Monkey Plushie", "Mountie Hat", "Natural Pearls", "Naval Cutlass", "Nessie Plushie", "Neumune Tablet", "Ninja Claws", "Ninja Star", "Nodding Turtle", "Orchid", "Outer Tactical Vest", "Panda Plushie", "Pangolin Scales", "Paper Weight", "Pele Charm", "Peony", "Proda Sunglasses", "Qsz-92", "Raw Ivory", "Red Fox Plushie", "SIG 552", "SKS Carbine", "Safety Boots", "Safrole Oil", "Sai", "Samurai Sword", "Sensu", "Sextant", "Shark Fin", "Ship in a Bottle", "Small Suitcase", "Smoke Grenade", "Snorkel", "Snowboard", "Soccer Ball", "Spear", "Speedo", "Sports Shades", "Springfield 1911", "Steel Drum", "Stick Grenade", "Stingray Plushie", "Sumo Doll", "Swiss Army Knife", "Tailor's Dummy", "Taser", "Taurus PT92", "Tavor TAR-21", "Tear Gas", "Throwing Knife", "Tiger Bone Powder", "Trench Coat", "Tribulus Omanense", "Trout", "Turtle Shell", "Twin Tiger Hooks", "Type 98 Anti Tank", "Uncut Diamonds", "Vektor CR-21", "WWII Helmet", "Wetsuit", "Whale Meat", "Wolverine Plushie", "Wooden Nunchaku", "Wushu Double Axes", "Yakitori Lantern", "Yucca Plant"];
+      const RACHAT = ["9mm Uzi", "AK-47", "African Violet", "Afro Comb", "Ambergris Lump", "ArmaLite M-15A4", "Axe", "BT MP9", "Banana Orchid", "Bear Gall", "Bearer Bond", "Bikini", "Blowgun", "Bo Staff", "Bottle of Sake", "Bottle of Tequila", "Bushmaster Carbon 15", "Camel Plushie", "Ceibo Flower", "Chain Whip", "Chamois Plushie", "Cherry Blossom", "Chopsticks", "Claymore Mine", "Claymore Sword", "Cobra Derringer", "Coconut Bra", "Combat Boots", "Combat Gloves", "Combat Helmet", "Combat Pants", "Combat Vest", "Compass", "Construction Helmet", "Counterfeit Manga", "Crazy Straw", "Cricket Bat", "Crocus", "Crossbow", "Dahlia", "Dart Board", "Desert Eagle", "Diamond Bladed Knife", "Diving Gloves", "Edelweiss", "Elephant Statue", "Enfield SA-80", "Ephedrine Powder", "Ergotamine Ampoule", "Fire Hydrant", "Fireworks", "Flail", "Flak Jacket", "Flamethrower", "Flare Gun", "Flash Grenade", "Flexible Body Armor", "Flippers", "Frying Pan", "Grenade", "Guandao", "HEG", "Harpoon", "Heather", "Heckler & Koch SL8", "Hockey Stick", "Hydrochloric Acid", "Ice Pick", "Insulin", "Ithaca 37", "Jackhammer", "Jade Buddha", "Jaguar Plushie", "Kabuki Mask", "Kama", "Katana", "Kevlar Gloves", "Knuckle Dusters", "Kodachi", "Large Suitcase", "Leather Bullwhip", "Lion Plushie", "Liquid Body Armor", "Lorcin 380", "M249 SAW", "Macana", "Mag 7", "Maneki Neko", "Mayan Statue", "Medium Suitcase", "Metal Nunchaku", "Minigun", "Model Space Ship", "Monkey Plushie", "Mountie Hat", "Natural Pearls", "Naval Cutlass", "Nessie Plushie", "Neumune Tablet", "Ninja Claws", "Ninja Star", "Nodding Turtle", "Orchid", "Outer Tactical Vest", "Panda Plushie", "Pangolin Scales", "Paper Weight", "Pele Charm", "Peony", "Proda Sunglasses", "Qsz-92", "Raw Ivory", "Red Fox Plushie", "SIG 552", "SKS Carbine", "Safety Boots", "Safrole Oil", "Sai", "Samurai Sword", "Sensu", "Sextant", "Shark Fin", "Ship in a Bottle", "Small Suitcase", "Smoke Grenade", "Snorkel", "Snowboard", "Soccer Ball", "Spear", "Speedo", "Sports Shades", "Springfield 1911", "Steel Drum", "Stick Grenade", "Stingray Plushie", "Sumo Doll", "Swiss Army Knife", "Tailor's Dummy", "Taser", "Taurus PT92", "Tavor TAR-21", "Tear Gas", "Throwing Knife", "Tiger Bone Powder", "Trench Coat", "Tribulus Omanense", "Trout", "Turtle Shell", "Twin Tiger Hooks", "Type 98 Anti Tank", "Uncut Diamonds", "Vektor CR-21", "WWII Helmet", "Wetsuit", "Whale Meat", "Wolverine Plushie", "Wooden Nunchaku", "Wushu Double Axes", "Yakitori Lantern", "Yucca Plant"];
       const sellPrice = RACHAT.indexOf(it.name) !== -1 ? it.sell_price : 0;
       const value = city ? sellPrice
         : cfg.sellTo === "best" ? Math.max(sellPrice > 0 ? sellPrice : 0, players || 0)
@@ -5939,6 +5941,7 @@ const Style = (() => {
 #oracle-panel a.o-out { color: var(--o-accent); text-decoration: none; font-weight: 600; }
 #oracle-panel a.o-out:hover { text-decoration: underline; }
 #oracle-panel .o-group > h4 a.o-out { margin-left: 6px; text-transform: none; letter-spacing: 0; }
+#oracle-panel .o-group > h4 .o-auto { margin-left: 8px; vertical-align: middle; text-transform: none; letter-spacing: 0; font-weight: 500; }
 #oracle-panel .o-support a { color: var(--o-accent); text-decoration: none; font-weight: 600; }
 #oracle-panel .o-support a:hover { text-decoration: underline; }
 
@@ -10409,12 +10412,11 @@ const Assist = (() => {
 
   const BAR_ID = "oracle-assist";
   const VISIT_KEY = "assist_visit";
-  const SETTLE_MS = 1500;
   const MED_FREE_MS = 10_000;
+  const REDRAW_MS = 1000;
 
   let bar = null;
   let busy = false;
-  let settle = null;
   let message = null;
   let observed = null;
   let windows = { code: null, at: 0, bands: {} };
@@ -10656,13 +10658,15 @@ const Assist = (() => {
     };
   }
 
-  function record(before, change) {
+  function record(before, change, late, keep) {
     const add = change.add || [];
     const drop = change.drop || [];
     const row = change.stock ? before.rows.find((r) => r.id === change.stock.id) : null;
     edits.push({
       bag: add.length || drop.length ? before.bagKey : null, add, drop, special: change.special || 0,
+      lateBag: late.bag, rebag: keep.bag,
       cash: change.cash && before.cashKey !== null ? before.cashKey : null, cashBy: change.cash || 0,
+      lateCash: late.cash, recash: keep.cash,
       stock: row ? { id: row.id, was: row.stock, by: change.stock.by } : null,
     });
   }
@@ -10736,8 +10740,8 @@ const Assist = (() => {
     const bag = !!res.emptied && Page.emptyTornSlots(res.emptied);
     const cash = !!res.cash && Page.moveTornCash(res.cash, cashWas);
     for (const e of edits) {
-      if (bag && e.bag !== null) e.rebag = true;
-      if (cash && e.cash !== null) e.recash = true;
+      if (bag && e.bag !== null && !e.lateBag) e.rebag = true;
+      if (cash && e.cash !== null && !e.lateCash) e.recash = true;
     }
     return { bag, cash };
   }
@@ -10787,6 +10791,7 @@ const Assist = (() => {
   }
 
   let apiHosp = { key: null, at: 0 };
+  let selfHosp = false;
 
   function hospKey() {
     const until = Page.hospitalUntil();
@@ -10798,8 +10803,8 @@ const Assist = (() => {
     const key = hospKey();
     const v = visit();
     if (!key) {
-      return Page.hospitalUntil() === null && !!observed && observed.at > loadedAt
-        && observed.state === "Hospital";
+      return selfHosp || (Page.hospitalUntil() === null && !!observed && observed.at > loadedAt
+        && observed.state === "Hospital");
     }
     if (v.medOut && v.medKey === key) return false;
     return !(apiHosp.key === key && observed && observed.state !== "Hospital" && observed.at > apiHosp.at);
@@ -10899,16 +10904,18 @@ const Assist = (() => {
     return best ? { id: best.id, name: best.name } : null;
   }
 
+  const usedNames = (kit) => new Set([kit.hosp, kit.med].filter(Boolean).map((r) => r.name));
   const kitNames = (kit) => new Set([kit.hosp, kit.med, ...kit.extras].filter(Boolean).map((r) => r.name));
+  const keptNames = (kit) => (Settings.get("assist_sell_extras") ? usedNames(kit) : kitNames(kit));
 
   let notedKey = "";
 
   async function notePacked(items) {
     const kit = Settings.get("assist_kit");
-    const key = JSON.stringify([items, kit]);
+    const keep = keptNames(kit);
+    const key = JSON.stringify([items, kit, [...keep]]);
     if (key === notedKey) return;
     notedKey = key;
-    const keep = kitNames(kit);
     const names = [...new Set(items.filter((name) => !keep.has(name)))];
     const refs = [];
     if (names.length) {
@@ -11221,29 +11228,35 @@ const Assist = (() => {
 
   function noteShown(step, f) {
     if (busy) return;
-    const waiting = !!step && !!step.act && settling();
-    const key = step ? JSON.stringify([step.act || null, step.label, waiting, !!step.skip]) : "hidden";
+    const key = step ? JSON.stringify([step.act || null, step.label, !!step.skip]) : "hidden";
     if (key === shownKey) return;
     shownKey = key;
     if (!step) { Env.log.event("assist bar hidden", describe(f)); return; }
-    const how = !step.act ? " (nothing to press)" : waiting ? " (waiting for Torn)" : "";
+    const how = !step.act ? " (nothing to press)" : "";
     Env.log.event("assist bar shows: " + step.label + how + (step.skip ? " + Skip" : ""),
                   [step.note, describe(f)].filter(Boolean).join(" | "));
   }
 
-  function pageKey() {
-    const inv = Page.travelInventory();
-    const w = Page.shopWallet();
-    return JSON.stringify([inv && inv.items, w, document.body.dataset.layout]);
-  }
-
-  function settling() {
-    if (!settle) return false;
-    if (Date.now() > settle.until || (settle.key !== null && pageKey() !== settle.key)) {
-      settle = null;
-      return false;
-    }
-    return true;
+  function redrawn(was, shown) {
+    const seen = () => {
+      const now = pageNow(Page.mode());
+      return { bag: shown.bag && now.bagKey !== was.bagKey, cash: shown.cash && now.cashKey !== was.cashKey };
+    };
+    const done = (s) => s.bag === shown.bag && s.cash === shown.cash;
+    const first = seen();
+    if (done(first)) return Promise.resolve(first);
+    return new Promise((resolve) => {
+      let timer = null;
+      const observer = new MutationObserver(() => { if (done(seen())) finish(); });
+      function finish() {
+        observer.disconnect();
+        clearTimeout(timer);
+        try { resolve(seen()); } catch { resolve({ bag: false, cash: false }); }
+      }
+      observer.observe(document.querySelector("#travel-root") || document.body,
+                       { childList: true, subtree: true, characterData: true });
+      timer = setTimeout(finish, REDRAW_MS);
+    });
   }
 
   async function press() {
@@ -11251,8 +11264,7 @@ const Assist = (() => {
     const before = facts(corrected(page));
     const step = decide(before);
     const label = step ? step.label : "a hidden button";
-    const ignored = busy ? "still working" : settling() ? "waiting for Torn to update the page"
-      : !step || !step.act ? "nothing to press" : "";
+    const ignored = busy ? "still working" : !step || !step.act ? "nothing to press" : "";
     if (ignored) {
       Env.log.user("pressed " + label + ", ignored: " + ignored, describe(before));
       return;
@@ -11271,23 +11283,29 @@ const Assist = (() => {
     }
     const shop = Page.tornData("shop");
     const cashWas = shop && shop.data ? shop.data.money : null;
+    const pending = { bag: edits.some((e) => e.lateBag && e.bag !== null),
+                      cash: edits.some((e) => e.lateCash && e.cash !== null) };
     const stay = hospKey();
     busy = true;
     paint();
     const sentAt = Date.now();
     let res;
-    try { res = await ACTIONS[step.act](step); }
-    finally { busy = false; }
-    Env.log.event("Torn " + (res.ok ? "accepted " : "refused ") + step.act
-                    + (step.ref ? " " + step.ref.name : "") + (step.amount ? " ×" + step.amount : ""),
-                  (res.message || "no message") + " | " + (Date.now() - sentAt) + " ms");
-    if (res.ok) {
-      const change = changeOf(step, res, before);
-      const shown = showInTorn(res, cashWas);
-      if (shown.bag) Object.assign(change, { add: [], drop: [] });
-      if (shown.cash) change.cash = 0;
-      record(page, change);
-    }
+    try {
+      res = await ACTIONS[step.act](step);
+      Env.log.event("Torn " + (res.ok ? "accepted " : "refused ") + step.act
+                      + (step.ref ? " " + step.ref.name : "") + (step.amount ? " ×" + step.amount : ""),
+                    (res.message || "no message") + " | " + (Date.now() - sentAt) + " ms");
+      if (res.ok) {
+        const change = changeOf(step, res, before);
+        const was = pageNow(Page.mode());
+        const patched = showInTorn(res, cashWas);
+        const shown = await redrawn(was, patched);
+        if (shown.bag) Object.assign(change, { add: [], drop: [] });
+        if (shown.cash) change.cash = 0;
+        record(page, change, { bag: patched.bag && !shown.bag, cash: patched.cash && !shown.cash },
+               { bag: pending.bag && !patched.bag, cash: pending.cash && !patched.cash });
+      }
+    } finally { busy = false; }
     const kit = Settings.get("assist_kit");
     const med = step.act === "use" && !!kit.med && step.ref.id === kit.med.id;
     if (step.act === "sell" && (res.ok || (res.refused && !inHospital()))) {
@@ -11303,14 +11321,11 @@ const Assist = (() => {
       if (step.act === "buy") markVisit({ bought: true });
       if (step.act === "use" && Page.mode() === "flight") markVisit({ hospUsed: true });
       if (step.act === "use") markVisit({ medOut: med, medKey: med ? stay : null });
+      if (step.act === "use") selfHosp = !med && Page.mode() === "abroad" && !!kit.hosp && step.ref.id === kit.hosp.id;
       if (med && before.wallet) {
         markVisit({ medAt: Date.now(),
                     medFree: Math.max(0, before.wallet.capacity - before.wallet.taken) + 1 });
       }
-      const held = { until: Date.now() + SETTLE_MS, key: null };
-      settle = held;
-      setTimeout(() => { held.key = pageKey(); }, 0);
-      setTimeout(paint, SETTLE_MS + 50);
       if (step.act === "use") Tracker.poke();
     } else if (step.act === "buy" && visit().medOut && kit.med
                && (facts().carried || []).includes(kit.med.name)) {
@@ -11437,6 +11452,7 @@ const Assist = (() => {
       notePacked(seen.inv.items);
     }
     if (mode === "abroad" && v.hospUsed) markVisit({ hospUsed: false });
+    if (selfHosp && (mode !== "abroad" || hospKey())) selfHosp = false;
     if (mode === "abroad" && !focused()) {
       if (!drawn) bar.hidden = true;
       return;
@@ -11468,7 +11484,7 @@ const Assist = (() => {
       ready: !!step.ready && !!step.act,
       watch: !!step.watch && !busy,
       label: busy ? "Working…" : step.label,
-      disabled: busy || !step.act || settling(),
+      disabled: busy || !step.act,
       skip: !!step.skip && !busy,
       note: step.note || "",
       msg: message ? message.text : "",
@@ -11559,10 +11575,10 @@ const Assist = (() => {
 
   async function keptPacked(items) {
     const kit = Settings.get("assist_kit");
-    const extras = new Set(kit.extras.map((e) => e.name));
-    const used = new Set([kit.hosp, kit.med].filter(Boolean).map((r) => r.name));
-    let kept = items.filter((name) => extras.has(name)).length;
-    const others = items.filter((name) => !extras.has(name) && !used.has(name));
+    const used = usedNames(kit);
+    const keep = keptNames(kit);
+    let kept = items.filter((name) => keep.has(name) && !used.has(name)).length;
+    const others = items.filter((name) => !keep.has(name));
     if (!others.length) return kept;
     let catalogue;
     try { catalogue = await itemCatalogue(); } catch { return null; }
@@ -11573,7 +11589,7 @@ const Assist = (() => {
     return kept;
   }
 
-  return { mount, paint, decide, onObservation, keptPacked, tracked, beep, bestOn, bestShown };
+  return { mount, paint, decide, onObservation, notePacked, keptPacked, tracked, beep, bestOn, bestShown };
 })();
 
 const ViewAssist = (() => {
@@ -11662,7 +11678,7 @@ const ViewAssist = (() => {
         <p class="o-note">${toggle("fork_kit_faction",
           "When you have none, take kit items from your faction's armoury")}</p>
       </div>
-      <div class="o-group"><h4>Other items to pack</h4>
+      <div class="o-group"><h4>Other items to pack ${toggle("assist_sell_extras", "Sell abroad")}</h4>
         ${kit.extras.length ? `<div class="o-chips">${kit.extras.map((e) => `
           <span class="o-chip is-on">${Fmt.esc(e.name)} × ${e.n}
             <button type="button" class="o-link" data-unpack="${e.id}" aria-label="Remove">×</button>
@@ -11677,7 +11693,8 @@ const ViewAssist = (() => {
       </div>
       <div class="o-group"><h4>Items to sell abroad</h4>
         <p class="o-note">When you land, the button sells the packed items that the shop there
-          also sells. Your trip kit and other items to pack are kept.</p>
+          also sells. ${Settings.get("assist_sell_extras") ? "Your trip kit is kept."
+            : "Your trip kit and other items to pack are kept."}</p>
         <p class="o-note">${toggle("assist_export", "Pack the best export for your destination")}</p>
       </div>
       <div class="o-group"><h4>Tracked items</h4>
