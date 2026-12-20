@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.26-fork
+// @version      2.6.28-fork
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
-// @description  Fork de Torn Oracle: Travel 2.6.26 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
+// @description  Fork de Torn Oracle: Travel 2.6.28 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
 // @author       Ruinbringer
 // @license      GPL-3.0-only
 // @supportURL   https://discord.gg/uCkYscEJzr
@@ -74,6 +74,15 @@ const Env = (() => {
 
   const suspendable = isPDA || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || "");
 
+  const travelPage = (() => {
+    try {
+      return location.pathname === "/page.php"
+        && new URLSearchParams(location.search).get("sid") === "travel";
+    } catch {
+      return false;
+    }
+  })();
+
   const PREFIX = "oracle:";
 
   function rawRead(key) {
@@ -108,6 +117,13 @@ const Env = (() => {
       log.warn("storage write failed for " + key, e);
       return false;
     }
+  }
+
+  function due(key, ms) {
+    const at = Number(read(key, 0)) || 0;
+    if (Date.now() - at < ms) return false;
+    write(key, Date.now());
+    return true;
   }
 
   const hasPdaStore = typeof PDA_storage === "object" && PDA_storage !== null;
@@ -237,10 +253,10 @@ const Env = (() => {
   };
 
   if (typeof window.addEventListener === "function") window.addEventListener("pagehide", flush);
-  if (typeof document.addEventListener === "function" && /sid=travel/.test(location.href)) {
+  if (typeof document.addEventListener === "function") {
     document.addEventListener("visibilitychange", () => {
       const hidden = document.visibilityState === "hidden";
-      log.info(hidden ? "tab hidden" : "tab shown");
+      if (travelPage) log.info(hidden ? "tab hidden" : "tab shown");
       if (hidden) flush();
     });
   }
@@ -281,8 +297,8 @@ const Env = (() => {
   }
 
   return {
-    isPDA, suspendable, caps, tabId, visible,
-    read, write, drop, ready, keep, durable,
+    isPDA, suspendable, travelPage, caps, tabId, visible,
+    read, write, drop, due, ready, keep, durable,
     log, Clock, toast, net,
   };
 })();
@@ -337,6 +353,11 @@ const Data = (() => {
   const CODE_BY_NAME = {};
   for (const c of Object.values(COUNTRIES)) CODE_BY_NAME[c.name.toLowerCase()] = c.code;
 
+  const TORN_IDS = { mex: 2, haw: 3, sou: 4, jap: 5, chi: 6, arg: 7, swi: 8,
+                     can: 9, uni: 10, uae: 11, cay: 12 };
+  const CODE_BY_TORN_ID = {};
+  for (const [code, id] of Object.entries(TORN_IDS)) CODE_BY_TORN_ID[String(id)] = code;
+
   const TRAVEL_BY_INDEX = {};
   TYPE_ORDER.forEach((code, i) => { TRAVEL_BY_INDEX[String(i + 1)] = code; });
 
@@ -350,9 +371,9 @@ const Data = (() => {
   }
 
   // Fork : taux du bazaar par objet : taux traders Wardogs de la catégorie + 2 points (Car : 92 %)
-  const TAUX_BAZAAR = {"4": 0.82, "8": 0.82, "11": 0.82, "20": 0.82, "26": 0.82, "31": 0.82, "50": 0.82, "63": 0.82, "99": 0.82, "107": 0.27, "108": 0.82, "110": 0.82, "111": 0.82, "159": 0.92, "175": 0.82, "177": 0.82, "178": 0.82, "196": 0.97, "197": 0.97, "198": 0.97, "199": 0.97, "200": 0.97, "201": 0.97, "203": 0.97, "204": 0.97, "205": 0.97, "206": 0.97, "217": 0.82, "218": 0.82, "219": 0.82, "220": 0.97, "221": 0.97, "222": 0.97, "223": 0.82, "224": 0.82, "225": 0.82, "226": 0.97, "227": 0.82, "228": 0.82, "229": 0.97, "230": 0.82, "231": 0.82, "233": 0.82, "234": 0.82, "235": 0.82, "236": 0.82, "237": 0.82, "238": 0.82, "239": 0.97, "240": 0.82, "241": 0.82, "242": 0.97, "243": 0.82, "244": 0.82, "245": 0.82, "246": 0.97, "247": 0.82, "248": 0.82, "249": 0.82, "250": 0.82, "251": 0.82, "252": 0.82, "253": 0.82, "255": 0.82, "256": 0.97, "257": 0.97, "258": 1.0, "259": 0.27, "260": 1.0, "261": 1.0, "262": 0.27, "263": 1.0, "264": 1.0, "265": 0.27, "266": 1.0, "267": 1.0, "268": 1.0, "269": 1.0, "270": 0.27, "271": 1.0, "272": 1.0, "273": 1.0, "274": 1.0, "275": 0.27, "276": 1.0, "277": 1.0, "278": 0.27, "279": 0.27, "280": 0.27, "281": 1.0, "282": 1.0, "294": 0.97, "326": 0.92, "327": 0.92, "328": 0.92, "332": 0.82, "333": 0.82, "334": 0.82, "335": 0.92, "358": 0.27, "361": 0.92, "381": 0.92, "382": 0.82, "384": 1.0, "385": 1.0, "386": 0.92, "387": 0.82, "388": 0.82, "391": 0.82, "395": 0.82, "397": 0.82, "398": 0.82, "399": 0.82, "400": 0.82, "402": 0.82, "406": 0.27, "407": 0.27, "408": 0.27, "409": 0.27, "410": 0.27, "411": 0.27, "412": 0.27, "413": 0.27, "414": 0.27, "415": 0.27, "416": 0.27, "418": 0.27, "419": 0.92, "420": 0.92, "421": 0.92, "426": 0.97, "427": 0.27, "429": 0.27, "430": 0.27, "431": 0.27, "432": 0.27, "433": 0.27, "434": 0.27, "435": 1.0, "436": 0.27, "437": 0.92, "438": 0.82, "439": 0.82, "612": 0.82, "613": 0.82, "614": 0.82, "615": 0.82, "616": 0.97, "617": 1.0, "618": 1.0, "619": 0.27, "620": 0.27, "621": 0.27, "622": 0.27, "623": 0.27, "624": 0.27, "625": 0.27, "626": 0.27, "640": 0.82, "641": 0.82, "643": 0.82, "645": 0.82, "651": 0.82, "652": 0.82, "653": 0.82, "654": 0.82, "1125": 0.92, "1246": 0.92, "1249": 0.92, "1264": 0.92, "1333": 0.92, "1348": 0.92, "1361": 0.92, "1429": 0.92, "1462": 0.92, "1466": 0.92, "1482": 0.27, "1483": 0.27, "1484": 0.27, "1485": 0.27, "1486": 0.27, "1487": 0.92, "1488": 0.92, "1489": 0.27, "1490": 0.27, "1491": 0.27, "1492": 0.27, "1493": 0.27, "1494": 0.27, "1495": 0.27, "1496": 0.27, "1497": 0.27, "1498": 0.27, "1499": 0.92, "1500": 0.92, "1501": 0.92, "1502": 0.92, "1503": 0.92, "1504": 0.92};
+  const TAUX_BAZAAR = {"4": 0.82, "8": 0.82, "11": 0.82, "20": 0.82, "26": 0.82, "31": 0.82, "50": 0.82, "63": 0.82, "99": 0.82, "107": 0.27, "108": 0.82, "110": 0.82, "111": 0.82, "159": 0.92, "175": 0.82, "177": 0.82, "178": 0.82, "196": 0.97, "197": 0.97, "198": 0.97, "199": 0.97, "200": 0.97, "201": 0.97, "203": 0.97, "204": 0.97, "205": 0.97, "206": 0.97, "217": 0.82, "218": 0.82, "219": 0.82, "220": 0.97, "221": 0.97, "222": 0.97, "223": 0.82, "224": 0.82, "225": 0.82, "226": 0.97, "227": 0.82, "228": 0.82, "229": 0.97, "230": 0.82, "231": 0.82, "233": 0.82, "234": 0.82, "235": 0.82, "236": 0.82, "237": 0.82, "238": 0.82, "239": 0.97, "240": 0.82, "241": 0.82, "242": 0.97, "243": 0.82, "244": 0.82, "245": 0.82, "246": 0.97, "247": 0.82, "248": 0.82, "249": 0.82, "250": 0.82, "251": 0.82, "252": 0.82, "253": 0.82, "255": 0.82, "256": 0.97, "257": 0.97, "258": 1.0, "259": 0.27, "260": 1.0, "261": 1.0, "262": 0.27, "263": 1.0, "264": 1.0, "265": 0.27, "266": 1.0, "267": 1.0, "268": 1.0, "269": 1.0, "270": 0.27, "271": 1.0, "272": 1.0, "273": 1.0, "274": 1.0, "275": 0.27, "276": 1.0, "277": 1.0, "278": 0.27, "279": 0.27, "280": 0.27, "281": 1.0, "282": 1.0, "294": 0.97, "326": 0.92, "328": 0.92, "332": 0.82, "333": 0.82, "334": 0.82, "335": 0.92, "358": 0.27, "361": 0.92, "381": 0.92, "382": 0.82, "384": 1.0, "385": 1.0, "386": 0.92, "387": 0.82, "388": 0.82, "391": 0.82, "395": 0.82, "397": 0.82, "398": 0.82, "399": 0.82, "400": 0.82, "402": 0.82, "406": 0.27, "407": 0.27, "408": 0.27, "409": 0.27, "410": 0.27, "411": 0.27, "412": 0.27, "413": 0.27, "414": 0.27, "415": 0.27, "416": 0.27, "418": 0.27, "419": 0.92, "420": 0.92, "421": 0.92, "426": 0.97, "427": 0.27, "429": 0.27, "430": 0.27, "431": 0.27, "432": 0.27, "433": 0.27, "434": 0.27, "435": 1.0, "436": 0.27, "437": 0.92, "438": 0.82, "439": 0.82, "612": 0.82, "613": 0.82, "614": 0.82, "615": 0.82, "616": 0.97, "617": 1.0, "618": 1.0, "619": 0.27, "620": 0.27, "621": 0.27, "622": 0.27, "623": 0.27, "624": 0.27, "625": 0.27, "626": 0.27, "640": 0.82, "641": 0.82, "645": 0.82, "651": 0.82, "652": 0.82, "653": 0.82, "654": 0.82, "1125": 0.92, "1246": 0.92, "1249": 0.92, "1264": 0.92, "1333": 0.92, "1348": 0.92, "1361": 0.92, "1429": 0.92, "1462": 0.92, "1466": 0.92, "1482": 0.27, "1483": 0.27, "1484": 0.27, "1485": 0.27, "1486": 0.27, "1487": 0.92, "1488": 0.92, "1489": 0.27, "1490": 0.27, "1491": 0.27, "1492": 0.27, "1493": 0.27, "1494": 0.27, "1495": 0.27, "1496": 0.27, "1497": 0.27, "1498": 0.27, "1499": 0.92, "1500": 0.92, "1501": 0.92, "1502": 0.92, "1503": 0.92, "1504": 0.92};
   // Fork : boutique de la ville qui rachète l'objet le plus cher (aucune pour le Xanax ou l'ecstasy)
-  const BOUTIQUES = {"4": "Big Al's Gun Shop", "8": "Big Al's Gun Shop", "11": "Big Al's Gun Shop", "20": "Big Al's Gun Shop", "26": "Big Al's Gun Shop", "31": "Big Al's Gun Shop", "50": "Big Al's Gun Shop", "63": "Big Al's Gun Shop", "99": "Big Al's Gun Shop", "107": "TC Clothing", "108": "Big Al's Gun Shop", "110": "Big Al's Gun Shop", "111": "Big Al's Gun Shop", "175": "Big Al's Gun Shop", "177": "Big Al's Gun Shop", "178": "Big Al's Gun Shop", "217": "Big Al's Gun Shop", "218": "Big Al's Gun Shop", "219": "Big Al's Gun Shop", "220": "Big Al's Gun Shop", "221": "Big Al's Gun Shop", "222": "Big Al's Gun Shop", "223": "Big Al's Gun Shop", "224": "Big Al's Gun Shop", "225": "Big Al's Gun Shop", "226": "Big Al's Gun Shop", "227": "Big Al's Gun Shop", "228": "Big Al's Gun Shop", "229": "Big Al's Gun Shop", "230": "Big Al's Gun Shop", "231": "Big Al's Gun Shop", "233": "Big Al's Gun Shop", "234": "Big Al's Gun Shop", "235": "Big Al's Gun Shop", "236": "Big Al's Gun Shop", "237": "Big Al's Gun Shop", "238": "Big Al's Gun Shop", "239": "Big Al's Gun Shop", "240": "Big Al's Gun Shop", "241": "Big Al's Gun Shop", "242": "Big Al's Gun Shop", "243": "Big Al's Gun Shop", "244": "Big Al's Gun Shop", "245": "Big Al's Gun Shop", "246": "Big Al's Gun Shop", "247": "Big Al's Gun Shop", "248": "Big Al's Gun Shop", "249": "Big Al's Gun Shop", "250": "Big Al's Gun Shop", "251": "Big Al's Gun Shop", "252": "Big Al's Gun Shop", "253": "Big Al's Gun Shop", "255": "Big Al's Gun Shop", "256": "Big Al's Gun Shop", "257": "Big Al's Gun Shop", "258": "Bits 'n' Bobs", "259": "Bits 'n' Bobs", "260": "Bits 'n' Bobs", "261": "Bits 'n' Bobs", "262": "Bits 'n' Bobs", "263": "Bits 'n' Bobs", "264": "Bits 'n' Bobs", "265": "Bits 'n' Bobs", "266": "Bits 'n' Bobs", "267": "Bits 'n' Bobs", "268": "Bits 'n' Bobs", "269": "Bits 'n' Bobs", "270": "Bits 'n' Bobs", "271": "Bits 'n' Bobs", "272": "Bits 'n' Bobs", "273": "Bits 'n' Bobs", "274": "Bits 'n' Bobs", "275": "Recycling Center", "276": "Bits 'n' Bobs", "277": "Bits 'n' Bobs", "278": "TC Clothing", "279": "Recycling Center", "280": "Bits 'n' Bobs", "281": "Bits 'n' Bobs", "282": "Bits 'n' Bobs", "294": "Bits 'n' Bobs", "332": "Big Al's Gun Shop", "333": "Big Al's Gun Shop", "334": "Big Al's Gun Shop", "358": "Pawn Shop", "361": "Pharmacy", "384": "Bits 'n' Bobs", "385": "Bits 'n' Bobs", "391": "Big Al's Gun Shop", "395": "Big Al's Gun Shop", "397": "Big Al's Gun Shop", "398": "Big Al's Gun Shop", "399": "Big Al's Gun Shop", "400": "Big Al's Gun Shop", "402": "Big Al's Gun Shop", "406": "Recycling Center", "407": "Bits 'n' Bobs", "408": "Recycling Center", "409": "Recycling Center", "410": "Recycling Center", "411": "Recycling Center", "412": "TC Clothing", "413": "TC Clothing", "414": "TC Clothing", "415": "Recycling Center", "416": "Bits 'n' Bobs", "418": "Recycling Center", "419": "Bits 'n' Bobs", "420": "Bits 'n' Bobs", "421": "Bits 'n' Bobs", "426": "Bits 'n' Bobs", "427": "Bits 'n' Bobs", "429": "Bits 'n' Bobs", "430": "TC Clothing", "431": "Recycling Center", "432": "Recycling Center", "433": "Bits 'n' Bobs", "434": "Recycling Center", "436": "Recycling Center", "438": "Big Al's Gun Shop", "439": "Big Al's Gun Shop", "612": "Big Al's Gun Shop", "613": "Big Al's Gun Shop", "614": "Big Al's Gun Shop", "615": "Big Al's Gun Shop", "616": "Big Al's Gun Shop", "617": "Bits 'n' Bobs", "618": "Bits 'n' Bobs", "619": "Recycling Center", "620": "Recycling Center", "621": "TC Clothing", "622": "TC Clothing", "623": "TC Clothing", "624": "TC Clothing", "625": "TC Clothing", "626": "TC Clothing", "640": "Big Al's Gun Shop", "641": "Big Al's Gun Shop", "643": "Big Al's Gun Shop", "645": "Big Al's Gun Shop", "651": "Big Al's Gun Shop", "652": "Big Al's Gun Shop", "653": "Big Al's Gun Shop", "654": "Big Al's Gun Shop", "1249": "Pharmacy", "1482": "Pawn Shop", "1483": "Pharmacy", "1484": "Nikeh Sports", "1485": "Nikeh Sports", "1486": "Jewelry Store", "1489": "Pharmacy", "1490": "Pharmacy", "1491": "Pharmacy", "1492": "Pawn Shop", "1493": "Nikeh Sports", "1494": "Nikeh Sports", "1495": "Jewelry Store", "1496": "Jewelry Store", "1497": "Jewelry Store", "1498": "Nikeh Sports"};
+  const BOUTIQUES = {"4": "Big Al's Gun Shop", "8": "Big Al's Gun Shop", "11": "Big Al's Gun Shop", "20": "Big Al's Gun Shop", "26": "Big Al's Gun Shop", "31": "Big Al's Gun Shop", "50": "Big Al's Gun Shop", "63": "Big Al's Gun Shop", "99": "Big Al's Gun Shop", "107": "TC Clothing", "108": "Big Al's Gun Shop", "110": "Big Al's Gun Shop", "111": "Big Al's Gun Shop", "175": "Big Al's Gun Shop", "177": "Big Al's Gun Shop", "178": "Big Al's Gun Shop", "217": "Big Al's Gun Shop", "218": "Big Al's Gun Shop", "219": "Big Al's Gun Shop", "220": "Big Al's Gun Shop", "221": "Big Al's Gun Shop", "222": "Big Al's Gun Shop", "223": "Big Al's Gun Shop", "224": "Big Al's Gun Shop", "225": "Big Al's Gun Shop", "226": "Big Al's Gun Shop", "227": "Big Al's Gun Shop", "228": "Big Al's Gun Shop", "229": "Big Al's Gun Shop", "230": "Big Al's Gun Shop", "231": "Big Al's Gun Shop", "233": "Big Al's Gun Shop", "234": "Big Al's Gun Shop", "235": "Big Al's Gun Shop", "236": "Big Al's Gun Shop", "237": "Big Al's Gun Shop", "238": "Big Al's Gun Shop", "239": "Big Al's Gun Shop", "240": "Big Al's Gun Shop", "241": "Big Al's Gun Shop", "242": "Big Al's Gun Shop", "243": "Big Al's Gun Shop", "244": "Big Al's Gun Shop", "245": "Big Al's Gun Shop", "246": "Big Al's Gun Shop", "247": "Big Al's Gun Shop", "248": "Big Al's Gun Shop", "249": "Big Al's Gun Shop", "250": "Big Al's Gun Shop", "251": "Big Al's Gun Shop", "252": "Big Al's Gun Shop", "253": "Big Al's Gun Shop", "255": "Big Al's Gun Shop", "256": "Big Al's Gun Shop", "257": "Big Al's Gun Shop", "258": "Bits 'n' Bobs", "259": "Bits 'n' Bobs", "260": "Bits 'n' Bobs", "261": "Bits 'n' Bobs", "262": "Bits 'n' Bobs", "263": "Bits 'n' Bobs", "264": "Bits 'n' Bobs", "265": "Bits 'n' Bobs", "266": "Bits 'n' Bobs", "267": "Bits 'n' Bobs", "268": "Bits 'n' Bobs", "269": "Bits 'n' Bobs", "270": "Bits 'n' Bobs", "271": "Bits 'n' Bobs", "272": "Bits 'n' Bobs", "273": "Bits 'n' Bobs", "274": "Bits 'n' Bobs", "275": "Recycling Center", "276": "Bits 'n' Bobs", "277": "Bits 'n' Bobs", "278": "TC Clothing", "279": "Recycling Center", "280": "Bits 'n' Bobs", "281": "Bits 'n' Bobs", "282": "Bits 'n' Bobs", "294": "Bits 'n' Bobs", "332": "Big Al's Gun Shop", "333": "Big Al's Gun Shop", "334": "Big Al's Gun Shop", "358": "Pawn Shop", "361": "Pharmacy", "384": "Bits 'n' Bobs", "385": "Bits 'n' Bobs", "391": "Big Al's Gun Shop", "395": "Big Al's Gun Shop", "397": "Big Al's Gun Shop", "398": "Big Al's Gun Shop", "399": "Big Al's Gun Shop", "400": "Big Al's Gun Shop", "402": "Big Al's Gun Shop", "406": "Recycling Center", "407": "Bits 'n' Bobs", "408": "Recycling Center", "409": "Recycling Center", "410": "Recycling Center", "411": "Recycling Center", "412": "TC Clothing", "413": "TC Clothing", "414": "TC Clothing", "415": "Recycling Center", "416": "Bits 'n' Bobs", "418": "Recycling Center", "419": "Bits 'n' Bobs", "420": "Bits 'n' Bobs", "421": "Bits 'n' Bobs", "426": "Bits 'n' Bobs", "427": "Bits 'n' Bobs", "429": "Bits 'n' Bobs", "430": "TC Clothing", "431": "Recycling Center", "432": "Recycling Center", "433": "Bits 'n' Bobs", "434": "Recycling Center", "436": "Recycling Center", "438": "Big Al's Gun Shop", "439": "Big Al's Gun Shop", "612": "Big Al's Gun Shop", "613": "Big Al's Gun Shop", "614": "Big Al's Gun Shop", "615": "Big Al's Gun Shop", "616": "Big Al's Gun Shop", "617": "Bits 'n' Bobs", "618": "Bits 'n' Bobs", "619": "Recycling Center", "620": "Recycling Center", "621": "TC Clothing", "622": "TC Clothing", "623": "TC Clothing", "624": "TC Clothing", "625": "TC Clothing", "626": "TC Clothing", "640": "Big Al's Gun Shop", "641": "Big Al's Gun Shop", "645": "Big Al's Gun Shop", "651": "Big Al's Gun Shop", "652": "Big Al's Gun Shop", "653": "Big Al's Gun Shop", "654": "Big Al's Gun Shop", "1249": "Pharmacy", "1482": "Pawn Shop", "1483": "Pharmacy", "1484": "Nikeh Sports", "1485": "Nikeh Sports", "1486": "Jewelry Store", "1489": "Pharmacy", "1490": "Pharmacy", "1491": "Pharmacy", "1492": "Pawn Shop", "1493": "Nikeh Sports", "1494": "Nikeh Sports", "1495": "Jewelry Store", "1496": "Jewelry Store", "1497": "Jewelry Store", "1498": "Nikeh Sports"};
 
   function bazaarSell(itemId, marketValue) {
     return marketValue > 0 ? marketValue * (TAUX_BAZAAR[itemId] ?? 0.27) : null;
@@ -413,8 +434,9 @@ const Data = (() => {
 
   return {
     TYPE_ORDER, TRAVEL_TYPES, COUNTRIES, CODE_BY_NAME, ITEM_TYPES,
-    DEFAULT_ITEM_TYPES, TRAVEL_BY_INDEX,
+    DEFAULT_ITEM_TYPES, TRAVEL_BY_INDEX, TORN_IDS,
     codes: () => Object.keys(COUNTRIES),
+    codeOfTornId: (id) => CODE_BY_TORN_ID[String(id)] || null,
     list: () => Object.values(COUNTRIES),
     flightMinutes, profitPerMinute, playerSell, bazaarSell, unitSell, margin, channel, name, itemType,
   };
@@ -534,7 +556,7 @@ const Settings = (() => {
     { name: "restock_sound", group: "alerts", kind: "choice", def: "loud",
       choices: () => [["off", "Off"], ["soft", "Soft"], ["loud", "Loud"]],
       label: "Alert sound",
-      help: "Plays when your tracked items restock and when a Shops bell rings." },
+      help: "Plays when an item on your buy list restocks and at your Board reminders." },
     { name: "approach_alert_mins", group: "alerts", kind: "int", def: 5, min: 0, max: 60,
       unit: "min", sync: "approach_alert_mins",
       label: "Warn before landing",
@@ -551,9 +573,9 @@ const Settings = (() => {
     { name: "fork_kit_faction", group: "assist", kind: "bool", def: false, hidden: true,
       label: "Take kit items from the faction armoury" },
     { name: "assist_track", group: "assist", kind: "itemrefs", def: [], hidden: true,
-      sync: "assist_track", label: "Tracked items" },
+      sync: "assist_track", label: "Buy list" },
     { name: "assist_auto_track", group: "assist", kind: "bool", def: false, hidden: true,
-      sync: "assist_auto_track", label: "Track the best items" },
+      sync: "assist_auto_track", label: "Buy the best items" },
     { name: "assist_best_n", group: "assist", kind: "int", def: 2, min: 1, max: 10, hidden: true,
       sync: "assist_best_n", label: "How many best items" },
     { name: "assist_export", group: "assist", kind: "bool", def: false, hidden: true,
@@ -561,6 +583,8 @@ const Settings = (() => {
     { name: "assist_sell_extras", group: "assist", kind: "bool", def: false, hidden: true,
       sync: "assist_sell_extras", label: "Sell other items to pack abroad" },
 
+    { name: "tracking", group: "options", kind: "tracking", def: [], hidden: true, sync: "tracking",
+      label: "Board reminders" },
     { name: "collapsed", group: "options", kind: "bool", def: false, hidden: true,
       label: "Panel collapsed" },
     { name: "tab", group: "options", kind: "string", def: "plan", hidden: true,
@@ -583,6 +607,7 @@ const Settings = (() => {
 
   const MAX_MEDS = 20;
   const MAX_TRACKED = 10;
+  const MAX_TRACKING = 20;
   const MAX_EXTRAS = 10;
   const MAX_EXTRA_COUNT = 50;
   const MAX_OWN_PRICES = 500;
@@ -691,6 +716,17 @@ const Settings = (() => {
           if (ref && !out.some((o) => o.id === ref.id)) out.push(ref);
         }
         return out.slice(0, MAX_TRACKED);
+      }
+      case "tracking": {
+        if (!Array.isArray(raw)) return undefined;
+        const out = [];
+        for (const t of raw) {
+          const ref = itemRef(t);
+          const code = t && t.code;
+          if (!ref || !Data.COUNTRIES[code] || out.some((o) => o.code === code && o.id === ref.id)) continue;
+          out.push(Object.assign({ code }, ref));
+        }
+        return out.slice(0, MAX_TRACKING);
       }
       case "prices": {
         if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
@@ -1035,7 +1071,7 @@ const Oracle = (() => {
   const HOST = "https://torn-oracle.duckdns.org";
   const PREFIX = "/api/v1";
 
-  const SCRIPT_VERSION = "2.6.26";
+  const SCRIPT_VERSION = "2.6.28";
 
   let backoffUntil = 0;
   let consecutiveFailures = 0;
@@ -1050,6 +1086,7 @@ const Oracle = (() => {
     bad_json: "Torn Oracle sent something this panel could not read.",
     no_token: "Torn Oracle needs an account to read the shops. Set one up in Settings.",
     bad_token: "Torn Oracle no longer recognises this account. Set it up again in Settings.",
+    blocked: "This Torn account cannot use Torn Oracle.",
     rate_limited: "Too many requests at once. Torn Oracle catches up in a moment.",
     busy: "Torn Oracle is busy right now. Try again shortly.",
     internal: "Something went wrong on Torn Oracle's side.",
@@ -1722,14 +1759,12 @@ const Prices = (() => {
 const SettingsSync = (() => {
   "use strict";
 
-  const PULL_MS = 5 * 60_000;
-  const RETURN_MS = 30_000;
   const DIRTY_KEY = "settings_dirty";
   const MARK_KEY = "settings_mark";
 
   const SEEDED = new Set(["assist_kit", "assist_track", "assist_auto_track", "assist_best_n",
                           "assist_export", "assist_sell_extras", "plan_items", "extra_slots", "extra_type",
-                          "own_prices", "price_source", "price_trader", "keep_history"]);
+                          "own_prices", "price_source", "price_trader", "keep_history", "tracking"]);
   let pulledAt = 0;
   let pulling = false;
   let pushRun = null;
@@ -1812,9 +1847,8 @@ const SettingsSync = (() => {
     } while (again);
   }
 
-  async function pull(force) {
+  async function pull() {
     if (!Oracle.haveToken() || pulling) return;
-    if (!force && Date.now() - pulledAt < PULL_MS) return;
     pulling = true;
     try {
       if (known && Object.keys(dirty()).length) await push();
@@ -1879,15 +1913,11 @@ const SettingsSync = (() => {
     known = false;
   }
 
-  function returned() {
-    pull(Date.now() - pulledAt >= RETURN_MS);
-  }
-
   function state() {
     return { lastError, pulledAt, pending: Object.keys(dirty()).length };
   }
 
-  return { pull, push, changed, forget, returned, state };
+  return { pull, push, changed, forget, state };
 })();
 
 const Phase = (() => {
@@ -2196,6 +2226,55 @@ const Torn = (() => {
     return promise;
   }
 
+  const BUY_LOG = 4201;
+  const DEPART_LOG = 6000;
+  const LOG_CHECK_MS = 600_000;
+  let logs = { key: null, ok: false, at: 0 };
+
+  async function logAccess() {
+    if (logs.key === key() && Date.now() - logs.at < LOG_CHECK_MS) return logs.ok;
+    let info;
+    try {
+      info = ((await get("key/info", { ttl: 300_000 })) || {}).info || {};
+    } catch (err) {
+      logs = { key: key(), ok: false, at: Date.now() - LOG_CHECK_MS + 60_000 };
+      throw err;
+    }
+    const access = info.access || {};
+    const ids = ((access.log && access.log.available) || []).flatMap((c) => c.log_ids || []);
+    const granted = ids.includes(BUY_LOG) && ids.includes(DEPART_LOG);
+    logs = { key: key(), ok: access.type === "Full Access" || granted, at: Date.now() };
+    return logs.ok;
+  }
+
+  const logsKnown = () => (logs.key === key() && logs.at ? logs.ok : null);
+
+  const LOG_KEY_URL = "https://www.torn.com/preferences.php#tab=api?step=addNewKey&title=Torn%20Oracle"
+    + "&user=basic,profile,travel,money,bars,cooldowns,personalstats,races,icons,events,newevents,"
+    + "inventory,display,log&market=itemmarket&torn=items,museum&logIds=87";
+
+  async function abroadBuys(code, fromMs) {
+    const area = Data.TORN_IDS[code];
+    const payload = await get("user/log", {
+      params: { log: BUY_LOG + "," + DEPART_LOG, from: Math.floor(fromMs / 1000), limit: 100 },
+    });
+    const entries = ((payload && payload.log) || []).filter((e) => e && e.details && e.data);
+    const departs = entries
+      .filter((e) => e.details.id === DEPART_LOG && Number(e.data.destination) === area)
+      .map((e) => e.timestamp * 1000);
+    const since = departs.length ? Math.max(...departs) : fromMs;
+    return entries
+      .filter((e) => e.details.id === BUY_LOG && Number(e.data.area) === area && e.timestamp * 1000 >= since)
+      .map((e) => ({
+        at: e.timestamp * 1000,
+        id: Number(e.data.item),
+        units: Number(e.data.quantity),
+        cost: Number(e.data.cost_each),
+        code: Data.codeOfTornId(e.data.area),
+      }))
+      .filter((b) => b.id > 0 && b.units > 0 && b.cost > 0 && b.code);
+  }
+
   const api = {
     basic: () => get("user/basic", { ttl: 0, priority: true }),
 
@@ -2267,6 +2346,7 @@ const Torn = (() => {
   }
 
   function forget() {
+    logs = { key: null, ok: false, at: 0 };
     cache.clear();
     keyState = "unknown";
     verdictFor = null;
@@ -2274,7 +2354,7 @@ const Torn = (() => {
     limitedUntil = 0;
   }
 
-  return Object.assign(api, { get, verify, health, haveKey, forget, TornError });
+  return Object.assign(api, { get, verify, health, haveKey, forget, logAccess, logsKnown, abroadBuys, LOG_KEY_URL, TornError });
 })();
 
 const Trip = (() => {
@@ -2792,9 +2872,9 @@ const Trip = (() => {
       return;
     }
     const stale = now - (rt.departedAt || now) > MAX_RUN_MS;
-    if (live && !stale) detectBuy(obs);
-    const proven = live && rt.baseline !== null && !rt.weakBaseline
-                   && typeof obs.wallet === "number";
+    if (live && !stale) detectBuy(obs, true);
+    const proven = live && (fromLog(obs) || (rt.baseline !== null && !rt.weakBaseline
+                                             && typeof obs.wallet === "number"));
     rt.leftAt = now;
     rt.homeAt = obs.arrivalAt || null;
     rt.status = stale ? "unconfirmed"
@@ -2858,7 +2938,7 @@ const Trip = (() => {
 
     if (kind === "returning") {
       if (!started) return [{ kind: "returning", offPlan: true }];
-      const last = detectBuy(obs);
+      const last = detectBuy(obs, true);
       s.runtime[i].leftAt = now;
       s.runtime[i].status = "returning";
       const out = [{ kind: "returning", leg: s_leg(i) }];
@@ -2869,7 +2949,7 @@ const Trip = (() => {
     if (kind === "returned_home") {
       if (!started) return [{ kind: "home", offPlan: true }];
       const rt = s.runtime[i];
-      const last = detectBuy(obs);
+      const last = detectBuy(obs, true);
       const out = [];
       if (last) out.push(last);
 
@@ -2963,9 +3043,12 @@ const Trip = (() => {
   const BOOK_FIELDS = ["boughtQty", "spend", "paidCost", "item", "extra", "ambiguous"];
   const MAX_WALLET_BOOKS = 5;
 
-  function detectBuy(obs) {
+  const fromLog = (obs) => Array.isArray(obs.logBuys);
+
+  function detectBuy(obs, final) {
     const i = buyIndex();
     if (i === NONE) return null;
+    if (fromLog(obs)) return bookLog(i, obs.logBuys, final);
     const rt = slot(i).rt;
     const prev = JSON.parse(JSON.stringify(Object.fromEntries(BOOK_FIELDS.map((k) => [k, rt[k]]))));
     const ev = spotBuy(obs, i);
@@ -3008,6 +3091,53 @@ const Trip = (() => {
     }
     if (verdict.verdict === "ambiguous" || i === FREE) return ask(i, drop, verdict.units || null);
     return null;
+  }
+
+  function bookLog(i, buys, final) {
+    const { leg, rt } = slot(i);
+    const code = legCountry(i);
+    const byItem = new Map();
+    for (const b of buys) {
+      if (b.code !== code) continue;
+      const got = byItem.get(b.id) || { id: b.id, name: b.name, units: 0, spend: 0 };
+      got.units += b.units;
+      got.spend += b.units * b.cost;
+      byItem.set(b.id, got);
+    }
+    const list = [...byItem.values()];
+    if (!list.length && !final) return null;
+    const before = JSON.stringify(BOOK_FIELDS.map((k) => rt[k]));
+    const priced = (g) => {
+      const cost = g.spend / g.units;
+      const entry = (rt.shelf || []).find((r) => r.itemId === g.id);
+      const sell = entry ? Data.unitSell(g.id, entry.value, entry.sell) : Data.unitSell(g.id, null, null);
+      return { id: g.id, name: (entry && entry.name) || g.name || "Item " + g.id, cost,
+               margin: sell === null ? 0 : sell - cost, units: g.units };
+    };
+    const main = list.find((g) => g.id === leg.item_id) || list[0] || null;
+    rt.item = null;
+    rt.paidCost = null;
+    if (main && main.id === leg.item_id) {
+      rt.paidCost = main.spend / main.units;
+    } else if (main) {
+      const item = priced(main);
+      delete item.units;
+      rt.item = Object.assign(item, { swappedFrom: leg.item_name });
+    }
+    rt.boughtQty = main ? main.units : 0;
+    rt.extra = list.filter((g) => g !== main).map(priced);
+    rt.spend = list.reduce((n, g) => n + g.spend, 0);
+    rt.ambiguous = null;
+    rt.walletBooks = [];
+    if (JSON.stringify(BOOK_FIELDS.map((k) => rt[k])) === before) return null;
+    const said = list.map((g) => g.units + "x " + priced(g).name).join(", ");
+    journal(list.length ? "bought" : "nobuy", list.length
+      ? "Torn's log: " + said + " bought."
+      : "Torn's log shows no buy in " + Data.name(code) + ".");
+    if (!list.length) return null;
+    const ev = { kind: "bought", leg: s_leg(i), units: rt.boughtQty, total: unitsBought(rt),
+                 item: boughtItem(i).name };
+    return rt.item ? Object.assign(ev, { swappedFrom: leg.item_name }) : ev;
   }
 
   function extendBuy(obs, i) {
@@ -3359,6 +3489,7 @@ const Tracker = (() => {
   const CLOSE_CADENCE = 15_000;
 
   const LEASE_KEY = "poll_lease";
+  const POLLED_KEY = "poll_at";
   const LEASE_MS = 100_000;
   const IDLE_MS = 20_000;
 
@@ -3446,7 +3577,39 @@ const Tracker = (() => {
     }
   }
 
+  const RUN_LOOKBACK_MS = 6 * 3600_000;
+  const LOG_SLACK_MS = 10 * 60_000;
+  const LOG_RECHECKS = 2;
+  let lastWallet = null;
+  let logRechecks = 0;
+
+  async function readBuyLog(rt, code, shelf) {
+    if (!code) return undefined;
+    try {
+      if (!(await Torn.logAccess())) return undefined;
+      const from = (rt.departedAt || Date.now() - RUN_LOOKBACK_MS) - LOG_SLACK_MS;
+      const buys = await Torn.abroadBuys(code, from);
+      const named = new Map((shelf || rt.shelf || []).map((r) => [r.itemId, r.name]));
+      if (buys.some((b) => !named.has(b.id))) {
+        const payload = await Torn.items();
+        const list = Array.isArray(payload.items) ? payload.items : Object.values(payload.items || {});
+        for (const it of list) if (!named.has(Number(it.id))) named.set(Number(it.id), it.name);
+      }
+      return buys.map((b) => Object.assign(b, { name: named.get(b.id) || null }));
+    } catch (err) {
+      Env.log.warn("buy log read failed", err.message);
+      return undefined;
+    }
+  }
+
+  function untilDue() {
+    if (Env.travelPage) return 0;
+    const at = Number(Env.read(POLLED_KEY, 0)) || 0;
+    return Math.max(0, at + cadence() - Date.now());
+  }
+
   async function observe() {
+    Env.write(POLLED_KEY, Date.now());
     const s = Trip.get();
 
     let basic;
@@ -3511,6 +3674,21 @@ const Tracker = (() => {
       if (shelf) obs.shelf = shelf;
     }
 
+    const rt = Trip.buyRuntime();
+    const leaving = (s.phase === "abroad" || s.phase === "outbound")
+      && (phaseNow === "inbound" || phaseNow === "home");
+    const landing = s.phase !== "abroad" && phaseNow === "abroad";
+    const dropped = typeof obs.wallet === "number" && lastWallet !== null && obs.wallet < lastWallet;
+    if (dropped) logRechecks = LOG_RECHECKS + 1;
+    if (rt && (leaving || (phaseNow === "abroad" && (landing || logRechecks > 0)))) {
+      const code = (phaseNow === "abroad" && Phase.liveCountryCode(status.state, status.description))
+        || s.country;
+      const buys = await readBuyLog(rt, code, obs.shelf);
+      if (buys) obs.logBuys = buys;
+    }
+    if (typeof obs.wallet === "number") lastWallet = obs.wallet;
+    logRechecks = phaseNow === "abroad" ? Math.max(0, logRechecks - 1) : 0;
+
     const result = Trip.apply(obs);
     emit(Object.assign({ error: null, observation: obs }, result));
     return result;
@@ -3522,6 +3700,7 @@ const Tracker = (() => {
       return;
     }
     running = true;
+    let wait = 0;
     try {
       lastGap = Env.Clock.markTick();
       if (lastGap && Env.Clock.sleptThrough(lastGap, cadence())) {
@@ -3534,7 +3713,9 @@ const Tracker = (() => {
 
       const arrived = lastGap === 0 && Env.visible();
 
-      if (claim(steal || arrived)) {
+      const polls = claim(steal || arrived);
+      wait = polls ? untilDue() : 0;
+      if (polls && !wait) {
         if (Torn.haveKey()) await observe();
       } else if (moved) {
         emit({ error: null, events: [], phase: Trip.get().phase, followed: true });
@@ -3546,13 +3727,13 @@ const Tracker = (() => {
       const again = pendingSteal;
       pendingSteal = false;
       if (again) tick(true);
-      else schedule();
+      else schedule(wait);
     }
   }
 
-  function schedule() {
+  function schedule(wait) {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(tick, cadence());
+    timer = setTimeout(tick, wait || cadence());
   }
 
   function start() {
@@ -3702,10 +3883,7 @@ const Alerts = (() => {
     const code = options && options.code;
     Env.toast(title, body, () => {
       try { window.focus(); } catch {}
-      if (code) {
-        Page.suggest(code, "alert");
-        Assist.paint();
-      }
+      if (code) Page.goTo(code);
     });
     Bus.emit("alert", { kind, legIndex, title, body, at: Date.now() });
     Env.log.event("alert: " + title + " — " + body);
@@ -3850,6 +4028,7 @@ const Escort = (() => {
   "use strict";
 
   const BEAT_MS = 45_000;
+  const BEAT_KEY = "escort_beat_at";
 
   const RETRY_MS = 60_000;
 
@@ -4025,6 +4204,7 @@ const Escort = (() => {
       const res = await Oracle.heartbeat({ fired: drain.keys, phase: Trip.get().phase });
       drain.ack();
       lastBeatAt = Date.now();
+      Env.write(BEAT_KEY, lastBeatAt);
       beatError = null;
       if (res && res.holding === false) forgetHeld();
     } catch (err) {
@@ -4036,7 +4216,7 @@ const Escort = (() => {
   function startBeat() {
     stopBeat();
     if (!enabled() || !alertsOn()) return;
-    beat();
+    if (Date.now() - (Number(Env.read(BEAT_KEY, 0)) || 0) >= BEAT_MS) beat();
     beatTimer = setInterval(beat, BEAT_MS);
   }
 
@@ -4096,7 +4276,7 @@ const Escort = (() => {
       return { ok: false, text: "Discord account not linked. Run /register on Discord." };
     }
     if (delivery && delivery.key === false) {
-      return { ok: false, text: "No backend API key registered. Run /register on Discord to enable tracking." };
+      return { ok: false, text: "No backend API key registered. Run /register on Discord with your Torn key." };
     }
     const bad = trouble();
     if (bad) return { ok: false, text: bad };
@@ -4106,7 +4286,7 @@ const Escort = (() => {
         : "in your private thread on Discord";
       return { ok: true, text: "On. Alerts sent " + where + " when this tab is closed." };
     }
-    return { ok: true, text: "On. Nothing to watch until you make a plan." };
+    return { ok: true, text: "On. Alerts start when you make a plan." };
   }
 
   return { enabled, upload, clear, sync, beat, state, explain, fingerprint, forget, held, payload };
@@ -4450,7 +4630,7 @@ function plannerCore() {
         : it.market_value > 0
           ? it.market_value * (BAZAAR[(it.type || "").trim().toLowerCase()] ?? 0.27) : null;
       // Fork : prix de rachat en ville seulement si une boutique de Torn rachète l'objet (Xanax : aucune)
-      const RACHAT = ["9mm Uzi", "AK-47", "African Violet", "Afro Comb", "Ambergris Lump", "ArmaLite M-15A4", "Axe", "BT MP9", "Banana Orchid", "Bear Gall", "Bearer Bond", "Bikini", "Blowgun", "Bo Staff", "Bottle of Sake", "Bottle of Tequila", "Bushmaster Carbon 15", "Camel Plushie", "Ceibo Flower", "Chain Whip", "Chamois Plushie", "Cherry Blossom", "Chopsticks", "Claymore Mine", "Claymore Sword", "Cobra Derringer", "Coconut Bra", "Combat Boots", "Combat Gloves", "Combat Helmet", "Combat Pants", "Combat Vest", "Compass", "Construction Helmet", "Counterfeit Manga", "Crazy Straw", "Cricket Bat", "Crocus", "Crossbow", "Dahlia", "Dart Board", "Desert Eagle", "Diamond Bladed Knife", "Diving Gloves", "Edelweiss", "Elephant Statue", "Enfield SA-80", "Ephedrine Powder", "Ergotamine Ampoule", "Fire Hydrant", "Fireworks", "Flail", "Flak Jacket", "Flamethrower", "Flare Gun", "Flash Grenade", "Flexible Body Armor", "Flippers", "Frying Pan", "Grenade", "Guandao", "HEG", "Harpoon", "Heather", "Heckler & Koch SL8", "Hockey Stick", "Hydrochloric Acid", "Ice Pick", "Insulin", "Ithaca 37", "Jackhammer", "Jade Buddha", "Jaguar Plushie", "Kabuki Mask", "Kama", "Katana", "Kevlar Gloves", "Knuckle Dusters", "Kodachi", "Large Suitcase", "Leather Bullwhip", "Lion Plushie", "Liquid Body Armor", "Lorcin 380", "M249 SAW", "Macana", "Mag 7", "Maneki Neko", "Mayan Statue", "Medium Suitcase", "Metal Nunchaku", "Minigun", "Model Space Ship", "Monkey Plushie", "Mountie Hat", "Natural Pearls", "Naval Cutlass", "Nessie Plushie", "Neumune Tablet", "Ninja Claws", "Ninja Star", "Nodding Turtle", "Orchid", "Outer Tactical Vest", "Panda Plushie", "Pangolin Scales", "Paper Weight", "Pele Charm", "Peony", "Proda Sunglasses", "Qsz-92", "Raw Ivory", "Red Fox Plushie", "SIG 552", "SKS Carbine", "Safety Boots", "Safrole Oil", "Sai", "Samurai Sword", "Sensu", "Sextant", "Shark Fin", "Ship in a Bottle", "Small Suitcase", "Smoke Grenade", "Snorkel", "Snowboard", "Soccer Ball", "Spear", "Speedo", "Sports Shades", "Springfield 1911", "Steel Drum", "Stick Grenade", "Stingray Plushie", "Sumo Doll", "Swiss Army Knife", "Tailor's Dummy", "Taser", "Taurus PT92", "Tavor TAR-21", "Tear Gas", "Throwing Knife", "Tiger Bone Powder", "Trench Coat", "Tribulus Omanense", "Trout", "Turtle Shell", "Twin Tiger Hooks", "Type 98 Anti Tank", "Uncut Diamonds", "Vektor CR-21", "WWII Helmet", "Wetsuit", "Whale Meat", "Wolverine Plushie", "Wooden Nunchaku", "Wushu Double Axes", "Yakitori Lantern", "Yucca Plant"];
+      const RACHAT = ["9mm Uzi", "AK-47", "African Violet", "Afro Comb", "Ambergris Lump", "ArmaLite M-15A4", "Axe", "BT MP9", "Banana Orchid", "Bear Gall", "Bearer Bond", "Bikini", "Blowgun", "Bo Staff", "Bottle of Sake", "Bottle of Tequila", "Bushmaster Carbon 15", "Camel Plushie", "Ceibo Flower", "Chain Whip", "Chamois Plushie", "Cherry Blossom", "Chopsticks", "Claymore Mine", "Claymore Sword", "Cobra Derringer", "Coconut Bra", "Combat Boots", "Combat Gloves", "Combat Helmet", "Combat Pants", "Combat Vest", "Compass", "Counterfeit Manga", "Crazy Straw", "Cricket Bat", "Crocus", "Crossbow", "Dahlia", "Dart Board", "Desert Eagle", "Diamond Bladed Knife", "Diving Gloves", "Edelweiss", "Elephant Statue", "Enfield SA-80", "Ephedrine Powder", "Ergotamine Ampoule", "Fire Hydrant", "Fireworks", "Flail", "Flak Jacket", "Flamethrower", "Flare Gun", "Flash Grenade", "Flexible Body Armor", "Flippers", "Frying Pan", "Grenade", "Guandao", "HEG", "Harpoon", "Heather", "Heckler & Koch SL8", "Hockey Stick", "Hydrochloric Acid", "Ice Pick", "Insulin", "Ithaca 37", "Jackhammer", "Jade Buddha", "Jaguar Plushie", "Kabuki Mask", "Kama", "Katana", "Kevlar Gloves", "Knuckle Dusters", "Kodachi", "Large Suitcase", "Leather Bullwhip", "Lion Plushie", "Liquid Body Armor", "Lorcin 380", "M249 SAW", "Macana", "Mag 7", "Maneki Neko", "Mayan Statue", "Medium Suitcase", "Metal Nunchaku", "Minigun", "Model Space Ship", "Monkey Plushie", "Mountie Hat", "Natural Pearls", "Naval Cutlass", "Nessie Plushie", "Neumune Tablet", "Ninja Claws", "Ninja Star", "Nodding Turtle", "Orchid", "Outer Tactical Vest", "Panda Plushie", "Pangolin Scales", "Paper Weight", "Pele Charm", "Peony", "Proda Sunglasses", "Qsz-92", "Raw Ivory", "Red Fox Plushie", "SIG 552", "SKS Carbine", "Safety Boots", "Safrole Oil", "Sai", "Samurai Sword", "Sensu", "Sextant", "Shark Fin", "Ship in a Bottle", "Small Suitcase", "Smoke Grenade", "Snorkel", "Snowboard", "Soccer Ball", "Spear", "Speedo", "Sports Shades", "Springfield 1911", "Steel Drum", "Stick Grenade", "Stingray Plushie", "Sumo Doll", "Swiss Army Knife", "Tailor's Dummy", "Taser", "Taurus PT92", "Tavor TAR-21", "Tear Gas", "Throwing Knife", "Tiger Bone Powder", "Trench Coat", "Tribulus Omanense", "Trout", "Turtle Shell", "Twin Tiger Hooks", "Type 98 Anti Tank", "Uncut Diamonds", "Vektor CR-21", "WWII Helmet", "Wetsuit", "Whale Meat", "Wolverine Plushie", "Wooden Nunchaku", "Wushu Double Axes", "Yakitori Lantern", "Yucca Plant"];
       const sellPrice = RACHAT.indexOf(it.name) !== -1 ? it.sell_price : 0;
       const value = city ? sellPrice
         : cfg.sellTo === "best" ? Math.max(sellPrice > 0 ? sellPrice : 0, players || 0)
@@ -4962,6 +5142,7 @@ const Page = (() => {
   const PANEL_ID = "oracle-panel";
 
   function mode() {
+    if (!Env.travelPage) return "other";
     if (document.body.dataset.traveling === "true") return "flight";
     if (abroadOnPage()) return "abroad";
     if (agencyOnPage() || blockedAgencyOnPage()) return "agency";
@@ -5064,7 +5245,7 @@ const Page = (() => {
 
   function codeFromOption(li) {
     const m = DEST_OPTION_RE.exec(li.id);
-    return m ? (CODE_BY_TORN_ID[m[1]] || null) : null;
+    return m ? Data.codeOfTornId(m[1]) : null;
   }
 
   function selectedDestination() {
@@ -5073,11 +5254,6 @@ const Page = (() => {
     const pin = mapPins().find((b) => b.getAttribute("aria-pressed") === "true");
     return pin ? codeFromText(pin.getAttribute("aria-label")) : null;
   }
-
-  const TORN_IDS = { mex: 2, haw: 3, sou: 4, jap: 5, chi: 6, arg: 7, swi: 8,
-                     can: 9, uni: 10, uae: 11, cay: 12 };
-  const CODE_BY_TORN_ID = {};
-  for (const [code, id] of Object.entries(TORN_IDS)) CODE_BY_TORN_ID[String(id)] = code;
 
   function destinationControl(code) {
     const pin = mapPins().find((b) => codeFromText(b.getAttribute("aria-label")) === code);
@@ -5125,6 +5301,15 @@ const Page = (() => {
     if (!Data.COUNTRIES[code]) return;
     suggestion = { code, from, until: Date.now() + SUGGEST_HOLD_MS };
     reveal(code);
+  }
+
+  function goTo(code) {
+    if (!Env.travelPage) {
+      location.assign(travelLink(code));
+      return;
+    }
+    suggest(code, "alert");
+    Assist.paint();
   }
 
   function suggested() {
@@ -5223,16 +5408,58 @@ const Page = (() => {
       ? [{ op: "replace", path: ["money"], value: Math.max(0, data.money + by) }] : []));
   }
 
+  const CHECK_CLASS = "oracle-travel-check";
+
+  function cashOnHand() {
+    const el = document.getElementById("user-money");
+    const raw = el ? el.getAttribute("data-money") : null;
+    return raw !== null && raw !== "" && isFinite(Number(raw)) ? Number(raw) : null;
+  }
+
+  function travelButton() {
+    return [...document.querySelectorAll("#travel-root button")]
+      .find((b) => b.textContent.trim() === "Travel") || null;
+  }
+
+  function clearTravelCheck() {
+    for (const node of document.querySelectorAll("." + CHECK_CLASS)) node.remove();
+  }
+
+  function showTravelCheck(btn, check) {
+    clearTravelCheck();
+    const panel = btn.parentElement;
+    if (!panel || !panel.parentNode) return;
+    const box = document.createElement("div");
+    box.className = CHECK_CLASS + (check.warn ? " is-warn" : "");
+    box.innerHTML = `<div>${check.lines.map((line) => `<p>${Fmt.esc(line)}</p>`).join("")}</div>
+      <button type="button">${Fmt.esc(check.confirm)}</button>`;
+    box.querySelector("button").addEventListener("click", (ev) => {
+      if (!ev.isTrusted) return;
+      const go = btn.isConnected ? btn : travelButton();
+      clearTravelCheck();
+      if (go) go.click();
+    });
+    panel.parentNode.insertBefore(box, panel.nextSibling);
+  }
+
   function onTravelPress(ask) {
     window.addEventListener("click", (ev) => {
       if (!ev.isTrusted || !ev.target.closest || mode() !== "agency") return;
+      if (ev.target.closest('li[role="option"], button[aria-pressed]')) clearTravelCheck();
       const btn = ev.target.closest("#travel-root button");
       if (!btn || btn.textContent.trim() !== "Travel") return;
-      const code = selectedDestination();
-      if (code && ask(code) === false) {
+      if (document.querySelector("." + CHECK_CLASS)) {
         ev.preventDefault();
         ev.stopImmediatePropagation();
+        clearTravelCheck();
+        return;
       }
+      const code = selectedDestination();
+      const check = code ? ask(code) : null;
+      if (!check) { clearTravelCheck(); return; }
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      showTravelCheck(btn, check);
     }, true);
   }
 
@@ -5401,7 +5628,7 @@ const Page = (() => {
     PANEL_ID, mode, agencyOnPage, hasMap, place, watch, onFormChange,
     selectedTravelType, selectedDestination, travelInventory, darkMode,
     shopRows, shopWallet, hospitalLayout, hospitalUntil, placeBar, refreshTorn,
-    canPreselect, preselect, travelLink, followLink, suggest, suggested, onTravelPress,
+    canPreselect, preselect, travelLink, followLink, suggest, suggested, goTo, onTravelPress, cashOnHand,
     tornData, emptyTornSlots, moveTornCash,
   };
 })();
@@ -5995,7 +6222,7 @@ const Style = (() => {
 #oracle-panel .o-notice {
   margin: 0 0 12px; padding: 14px 16px 12px;
   background: var(--o-bg-raise); border: 1px solid var(--o-line);
-  border-left: 4px solid var(--o-accent); border-radius: var(--o-radius);
+  border-radius: var(--o-radius);
 }
 #oracle-panel .o-notice:last-child { margin-bottom: 0; }
 #oracle-panel .o-notice h4 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; }
@@ -6037,12 +6264,12 @@ const Style = (() => {
 #oracle-assist {
   --oa-bg: #ffffff; --oa-tint: #f3f6f8; --oa-line: #dde3e9; --oa-text: #10161c; --oa-dim: #4a5763;
   --oa-accent: #0d9488; --oa-go: #047857; --oa-on: #ffffff; --oa-warn: #b45309; --oa-warn-bg: #fdf3e4;
-  --oa-shade: rgba(16, 22, 28, 0.07); --oa-glow: rgba(4, 120, 87, 0.16); --oa-stripe: var(--oa-accent);
+  --oa-shade: rgba(16, 22, 28, 0.07); --oa-glow: rgba(4, 120, 87, 0.16); --oa-mark: var(--oa-accent);
   position: sticky; top: 0; z-index: 50;
   box-sizing: border-box; width: 100%; margin: 0 0 8px;
-  padding: 10px 12px 10px 15px; border: 1px solid var(--oa-line); border-radius: 12px;
+  padding: 10px 12px; border: 1px solid var(--oa-line); border-radius: 12px;
   background: var(--oa-bg); color: var(--oa-text);
-  box-shadow: inset 3px 0 0 var(--oa-stripe), 0 1px 2px var(--oa-shade), 0 6px 16px var(--oa-shade);
+  box-shadow: 0 1px 2px var(--oa-shade), 0 6px 16px var(--oa-shade);
   font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   transition: box-shadow 0.25s ease;
 }
@@ -6052,8 +6279,8 @@ const Style = (() => {
   --oa-warn-bg: rgba(251, 191, 36, 0.1); --oa-shade: rgba(0, 0, 0, 0.3); --oa-glow: rgba(52, 211, 153, 0.2);
 }
 #oracle-assist.is-ready {
-  --oa-stripe: var(--oa-go);
-  box-shadow: inset 3px 0 0 var(--oa-stripe), 0 0 0 3px var(--oa-glow), 0 6px 16px var(--oa-shade);
+  --oa-mark: var(--oa-go);
+  box-shadow: 0 0 0 3px var(--oa-glow), 0 6px 16px var(--oa-shade);
 }
 #oracle-assist[hidden] { display: none; }
 #oracle-assist * { box-sizing: border-box; }
@@ -6064,7 +6291,7 @@ const Style = (() => {
 }
 #oracle-assist .oa-brand::before {
   content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; vertical-align: 1px;
-  border-radius: 50%; background: var(--oa-stripe);
+  border-radius: 50%; background: var(--oa-mark);
 }
 #oracle-assist.is-watch .oa-brand::before { animation: oa-breathe 2s ease-in-out infinite; }
 #oracle-assist .oa-note { min-width: 0; font-size: 12px; color: var(--oa-dim); }
@@ -6214,6 +6441,33 @@ const Style = (() => {
 
 #travel-root.tt-clean-flight [class*="viewport___"], #travel-root.tt-travel-table-hide-plane [class*="viewport___"],
 :root:has(#pda-remove-plane) #travel-root [class*="viewport___"] { height: auto; }
+
+.oracle-travel-check {
+  --ot-accent: #0d9488; --ot-on: #ffffff; --ot-tint: rgba(13, 148, 136, 0.1);
+  --ot-warn: #b45309; --ot-warn-tint: rgba(217, 119, 6, 0.13);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px;
+  box-sizing: border-box; margin: 8px 0 0; padding: 10px; border-radius: 5px;
+  background: linear-gradient(var(--ot-tint), var(--ot-tint)), var(--travel-depart-panel-bg, #f2f2f2);
+  box-shadow: 0 1px 0 0 var(--travel-panel-highlight-border-color, transparent);
+  font: 12px/15px Arial, sans-serif;
+}
+body.dark-mode .oracle-travel-check {
+  --ot-accent: #2dd4bf; --ot-on: #06211d; --ot-tint: rgba(45, 212, 191, 0.08);
+  --ot-warn: #fbbf24; --ot-warn-tint: rgba(251, 191, 36, 0.09);
+  background: linear-gradient(var(--ot-tint), var(--ot-tint)), var(--travel-depart-panel-bg, #333);
+}
+.oracle-travel-check.is-warn { --ot-accent: var(--ot-warn); --ot-tint: var(--ot-warn-tint); }
+.oracle-travel-check > div { flex: 1 1 240px; }
+.oracle-travel-check p { margin: 0; }
+.oracle-travel-check p + p { margin-top: 2px; }
+.oracle-travel-check button {
+  appearance: none; flex: none; height: 26px; padding: 0 12px; cursor: pointer;
+  font: 700 11px/24px Arial, sans-serif; white-space: nowrap; border-radius: 4px;
+  border: 1px solid var(--ot-accent); background: var(--ot-accent); color: var(--ot-on);
+  touch-action: manipulation;
+}
+.oracle-travel-check button:hover { filter: brightness(1.07); }
+.oracle-travel-check button:focus-visible { outline: 2px solid var(--ot-accent); outline-offset: 2px; }
 `;
 
   function install() {
@@ -6476,6 +6730,157 @@ const Fmt = (() => {
 
   return { discord, linkDiscord, esc, clock, countdown, ago, duration, money, price, count, pct, hitPct, bestLanding,
            plural, board, restock, tickLive, parseMoney, moneyInput, STALE_SHELF_MS };
+})();
+
+const Tracking = (() => {
+  "use strict";
+
+  const TIMES_KEY = "tracking_times";
+  const CHECKED_KEY = "tracking_checked";
+  const RING_EARLY_MS = 60_000;
+  const RING_LATE_MS = 10 * 60_000;
+  const REFRESH_MS = 5 * 60_000;
+  const RETRY_MS = 2 * 60_000;
+  const RINGS = !Env.suspendable;
+
+  const keyOf = (code, id) => code + ":" + id;
+  const members = () => Settings.get("tracking");
+  const times = () => Env.read(TIMES_KEY, null) || {};
+  const checked = () => Env.read(CHECKED_KEY, null) || {};
+
+  function list() {
+    const known = times();
+    return members().map((t) => {
+      const key = keyOf(t.code, t.id);
+      return Object.assign({ key, at: null, rang: null, cost: null, type: null }, known[key], t);
+    }).sort((a, b) => (a.at || Infinity) - (b.at || Infinity) || a.name.localeCompare(b.name));
+  }
+
+  function has(code, id) {
+    return members().some((t) => t.code === code && t.id === Number(id));
+  }
+
+  function toggle(code, id, name, at, cost) {
+    if (has(code, id)) {
+      stop(keyOf(code, id));
+      return;
+    }
+    const store = times();
+    store[keyOf(code, id)] = { at: at || null, rang: null, cost: cost || null, type: null };
+    Env.write(TIMES_KEY, store);
+    Settings.set("tracking", members().concat([{ code, id: Number(id), name: String(name).slice(0, 64) }]));
+  }
+
+  function stop(key) {
+    const store = times();
+    delete store[key];
+    Env.write(TIMES_KEY, store);
+    Settings.set("tracking", members().filter((t) => keyOf(t.code, t.id) !== key));
+  }
+
+  function remember(key, change) {
+    const store = times();
+    const t = Object.assign({ at: null, rang: null, cost: null, type: null }, store[key]);
+    if (Object.entries(change).every(([k, v]) => t[k] === v)) return false;
+    store[key] = Object.assign(t, change);
+    Env.write(TIMES_KEY, store);
+    return true;
+  }
+
+  function note(code, id, at, cost) {
+    if (!has(code, id)) return false;
+    return remember(keyOf(code, id), cost > 0 ? { at: at || null, cost } : { at: at || null });
+  }
+
+  function boardAt(f, reason, code) {
+    if (f && f.depart_at) return Date.parse(f.depart_at);
+    const flightMin = Data.flightMinutes(code, Settings.get("travel_type"));
+    return flightMin !== null && reason && reason.best_at
+      ? Date.parse(reason.best_at) - flightMin * 60_000
+      : null;
+  }
+
+  function bag(t) {
+    return Settings.get("capacity") + (t.type && t.type === Settings.get("extra_type")
+      ? Settings.get("extra_slots") : 0);
+  }
+
+  const take = (t) => bag(t) * (t.cost || 0);
+
+  function runFor(code) {
+    const mine = list().filter((t) => t.code === code && t.cost > 0);
+    const next = mine.find((t) => t.at && t.at > Date.now() - RING_LATE_MS) || mine[0];
+    if (!next) return null;
+    return { units: bag(next), name: next.name, cost: take(next) };
+  }
+
+  async function refresh(code) {
+    Env.write(CHECKED_KEY, Object.assign(checked(), { [code]: Date.now() }));
+    let changed = false;
+    try {
+      const [shop, batch] = await Promise.all([
+        Oracle.shop(code),
+        Oracle.forecasts(code, { travel: Settings.get("travel_type") }),
+      ]);
+      const items = new Map((shop.items || []).map((i) => [i.item_id, i]));
+      for (const t of list().filter((x) => x.code === code)) {
+        const item = items.get(t.id);
+        if (note(code, t.id, boardAt((batch.forecasts || {})[String(t.id)],
+                                     (batch.reasons || {})[String(t.id)], code), item && item.cost)) changed = true;
+        if (item && item.type && remember(t.key, { type: item.type })) changed = true;
+      }
+    } catch (err) {
+      Env.log.warn("tracking refresh failed", err.message);
+    }
+    if (changed) Panel.refresh("plan");
+  }
+
+  function refreshDue() {
+    if (!Env.visible() || !Oracle.haveToken()) return;
+    const now = Date.now();
+    const last = checked();
+    const wait = {};
+    for (const t of list()) {
+      const gap = !t.at || t.at < now ? RETRY_MS : REFRESH_MS;
+      wait[t.code] = Math.min(wait[t.code] || Infinity, gap);
+    }
+    for (const [code, gap] of Object.entries(wait)) {
+      if (now - (last[code] || 0) > gap) refresh(code);
+    }
+  }
+
+  function ring() {
+    if (!Tracker.polling()) return;
+    const now = Date.now();
+    for (const t of list()) {
+      if (t.rang && t.at && t.at - now > RING_EARLY_MS && t.at - t.rang > RING_LATE_MS) {
+        remember(t.key, { rang: null });
+      }
+    }
+    const due = list().filter((t) => t.at && !t.rang && t.at - now <= RING_EARLY_MS);
+    if (!due.length) return;
+    for (const t of due) remember(t.key, { rang: t.at });
+    for (const t of due) {
+      if (now - t.at > RING_LATE_MS) continue;
+      const text = "Time to leave for " + t.name + " in " + Data.name(t.code) + ".";
+      Assist.beep();
+      Env.toast("Time to leave", text, () => {
+        try { window.focus(); } catch {}
+        Page.goTo(t.code);
+      });
+      Panel.flash(text, "go", "shops");
+      Env.log.event("tracking: " + text);
+    }
+    Panel.refresh("plan");
+  }
+
+  function start() {
+    if (RINGS) setInterval(ring, 5_000);
+    setInterval(refreshDue, 30_000);
+    refreshDue();
+  }
+
+  return { list, has, toggle, stop, note, boardAt, runFor, take, start };
 })();
 
 const Panel = (() => {
@@ -6789,14 +7194,14 @@ const Panel = (() => {
 
     const health = Torn.health();
     if (health.state === "invalid") return { dot: "bad", text: "Torn API key invalid. Update in Settings." };
-    if (health.state === "capped") return { dot: "bad", text: "Torn daily API limit reached. Tracking resumes tomorrow." };
+    if (health.state === "capped") return { dot: "bad", text: "Torn daily API limit reached. Travel status resumes tomorrow." };
     if (health.state === "paused") return { dot: "bad", text: "Torn API key paused." };
 
     const pos = Trip.position(now);
     if (!pos.known) {
       if (pos.why === "stale") {
         return { dot: "warn",
-                 text: "Tracking stale. Last read " + Fmt.ago(pos.for) + "." };
+                 text: "Travel status stale. Last read " + Fmt.ago(pos.for) + "." };
       }
       return { dot: "warn", text: "Reading position from Torn…" };
     }
@@ -7330,6 +7735,7 @@ const ViewPlan = (() => {
     } else if (s.summary) {
       parts.push(summaryBlock(s.summary));
     }
+    parts.push(trackingBlock());
     parts.push(notes());
     parts.push(controls());
 
@@ -7641,6 +8047,24 @@ const ViewPlan = (() => {
     </section>`;
   }
 
+  function trackingBlock() {
+    const list = Tracking.list();
+    if (!list.length) return "";
+    return `<section class="o-hist-card o-tracking">
+      <div class="o-hist-head"><h4>Board reminders</h4></div>
+      ${list.map((t) => {
+        const take = t.cost > 0 ? " · Take " + Fmt.esc(Fmt.money(Tracking.take(t))) : "";
+        return `<div class="o-hist-run">
+          <span class="o-hist-when">${t.at ? Fmt.board(t.at) : '<span class="muted">no Board time</span>'}</span>
+          <span class="o-hist-name">${Fmt.esc(t.name)}<span class="o-sub">${Flags.place(t.code)}${take}</span></span>
+          <button type="button" class="o-icon" data-act="untrack" data-key="${Fmt.esc(t.key)}"
+            aria-label="Stop the reminder for ${Fmt.esc(t.name)}">&times;</button>
+        </div>`;
+      }).join("")}
+      <p class="o-note">Set with the bell on the Shops tab.</p>
+    </section>`;
+  }
+
   function planTable(now) {
     const s = Trip.get();
     const rows = s.legs.map((leg, i) => {
@@ -7874,6 +8298,7 @@ const ViewPlan = (() => {
         else if (act === "choose") { Plan.choose(Number(btn.dataset.day)); Panel.refresh("plan"); }
         else if (act === "stop") { Plan.stop(); Panel.refresh("plan"); }
         else if (act === "dismiss-summary") { Trip.dismissSummary(); Panel.refresh("plan"); }
+        else if (act === "untrack") { Tracking.stop(btn.dataset.key); Panel.refresh("plan"); Panel.refresh("shops"); }
         else if (act === "settings") Panel.show("settings");
         else if (act === "scope") ViewSettings.reveal("plan_countries");
         else if (act === "preselect") {
@@ -7980,10 +8405,7 @@ const ViewShops = (() => {
   let sortKey = "margin";
   const FOLD_KEY = "shop_folded";
   const folded = new Set(Env.read(FOLD_KEY, []));
-  const BELLS_ON = !Env.suspendable;
-  const BELL_KEY = "shop_bells";
   const BELL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
-  const bells = () => Env.read(BELL_KEY, null) || {};
   const CHART_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"/><path d="M5 15l4-5 4 3 6-7"/></svg>';
   const HISTORY_EVERY_MS = 60_000;
   const HOUR_MS = 3_600_000;
@@ -7991,29 +8413,6 @@ const ViewShops = (() => {
   let chartHours = 24;
   let historyLoading = null;
   const histories = new Map();
-
-  function ringBells() {
-    const all = bells();
-    const due = Object.entries(all).filter(([, b]) => b.at - Date.now() <= 60_000);
-    if (!due.length) return;
-    for (const [key] of due) delete all[key];
-    Env.write(BELL_KEY, all);
-    for (const [key, b] of due) {
-      if (Date.now() - b.at > 10 * 60_000) continue;
-      const code = key.split(":")[0];
-      const text = "Time to leave for " + b.name + " in " + Data.name(code) + ".";
-      Assist.beep();
-      Env.toast("Time to leave", text, () => {
-        try { window.focus(); } catch {}
-        Page.suggest(code, "alert");
-        Assist.paint();
-      });
-      Panel.flash(text, "go", "shops");
-      Env.log.event("bell: " + text);
-    }
-    Panel.refresh("shops");
-  }
-  if (BELLS_ON) setInterval(ringBells, 5_000);
 
   let pendingReload = false;
 
@@ -8222,8 +8621,6 @@ const ViewShops = (() => {
     const seen = seenAt();
     const columns = data.landAt ? 7 : 8;
     let lastType;
-    const armed = bells();
-    let moved = false;
 
     const rows = shown.map(({ item, f, margin: m, restock }) => {
       const cat = item.type || "";
@@ -8235,13 +8632,9 @@ const ViewShops = (() => {
         + (item.type === Settings.get("extra_type") ? Settings.get("extra_slots") : 0);
       const ppm = Data.profitPerMinute(m, data.code, Settings.get("travel_type"), cap);
       const land = f ? landCell(f) : noForecast(item.item_id);
-      const reason = data.reasons[String(item.item_id)];
-      const flightMin = Data.flightMinutes(data.code, Settings.get("travel_type"));
-      const fallbackDepart = (flightMin !== null && reason && reason.best_at)
-        ? Date.parse(reason.best_at) - (flightMin * 60_000)
-        : null;
-      const departAt = f && f.depart_at ? Date.parse(f.depart_at) : fallbackDepart;
-      const boardTitle = departAt && cap && item.cost ? ` title="Take ${Fmt.esc(Fmt.money(cap * item.cost))}"` : "";
+      const departAt = Tracking.boardAt(f, data.reasons[String(item.item_id)], data.code);
+      const take = departAt && cap && item.cost
+        ? `<span class="o-sub">Take ${Fmt.esc(Fmt.money(cap * item.cost))}</span>` : "";
       const mine = data.landAt ? (data.atLanding[String(item.item_id)] || null) : null;
       const yours = mine
         ? `${Fmt.esc(Fmt.hitPct(mine.hit))}%`
@@ -8250,14 +8643,13 @@ const ViewShops = (() => {
         : '<span class="muted">—</span>';
       const board = departAt ? Fmt.board(departAt) : '<span class="muted">—</span>';
       const key = data.code + ":" + item.item_id;
-      const on = !!armed[key];
-      if (on && departAt && armed[key].at !== departAt) { armed[key].at = departAt; moved = true; }
-      const bell = BELLS_ON && !data.landAt && (on || departAt > Date.now())
-        ? `<button type="button" class="o-bell" data-bell="${item.item_id}" data-at="${departAt || ""}"
-             data-name="${Fmt.esc(item.name)}" aria-pressed="${on}"
-             title="${on ? "Alert set for the Board time" : "Alert me when it is time to leave"}"
-             aria-label="Alert me when it is time to leave for ${Fmt.esc(item.name)}">${BELL_ICON}</button>`
-        : "";
+      const on = Tracking.has(data.code, item.item_id);
+      if (on) Tracking.note(data.code, item.item_id, departAt, item.cost);
+      const bell = data.landAt ? ""
+        : `<button type="button" class="o-bell" data-bell="${item.item_id}" data-at="${departAt || ""}"
+             data-name="${Fmt.esc(item.name)}" data-cost="${item.cost || ""}" aria-pressed="${on}"
+             title="${on ? "Board reminder on. You get an alert at every Board time." : "Remind me at Board time"}"
+             aria-label="Remind me at Board time for ${Fmt.esc(item.name)}">${BELL_ICON}</button>`;
       const open = chartOpen === key;
       const chart = `<button type="button" class="o-chart" data-chart="${item.item_id}"
           aria-expanded="${open}" title="Stock history"
@@ -8279,12 +8671,10 @@ const ViewShops = (() => {
         <td class="num o-col-extra">${ppm === null ? '<span class="muted">—</span>'
             : `<span class="${ppm > 0 ? "go" : "muted"} money">${Fmt.esc(Fmt.price(ppm))}</span>`}</td>
         ${data.landAt ? ""
-          : `<td class="num"${boardTitle}>${bell}${board}</td><td class="num">${land}</td>`}
+          : `<td class="num">${bell}${board}${take}</td><td class="num">${land}</td>`}
       </tr>${PriceUI.row("shops", item.item_id, item.name, item.market_value, columns)}${
         open ? `<tr class="o-stock-row"><td colspan="${columns}">${historyPanel(item, key)}</td></tr>` : ""}`;
     });
-
-    if (moved) Env.write(BELL_KEY, armed);
 
     const more = !grouped && scored.length > ROW_CAP
       ? `<div class="o-acts"><button type="button" class="o-btn" data-act="expand">
@@ -8533,12 +8923,10 @@ const ViewShops = (() => {
     if (expand) expand.addEventListener("click", () => { expanded = !expanded; Panel.refresh("shops"); });
     for (const btn of body.querySelectorAll("[data-bell]")) {
       btn.addEventListener("click", () => {
-        const all = bells();
-        const key = data.code + ":" + btn.dataset.bell;
-        if (all[key]) delete all[key];
-        else all[key] = { name: btn.dataset.name, at: Number(btn.dataset.at) };
-        Env.write(BELL_KEY, all);
+        Tracking.toggle(data.code, btn.dataset.bell, btn.dataset.name,
+                        Number(btn.dataset.at) || null, Number(btn.dataset.cost) || null);
         Panel.refresh("shops", true);
+        Panel.refresh("plan");
       });
     }
     for (const btn of body.querySelectorAll("[data-chart]")) {
@@ -8939,7 +9327,8 @@ const ViewWatches = (() => {
       const cap = Settings.get("capacity");
       const ppm = Data.profitPerMinute(Data.margin(w.item_id, w.market_value, w.sell_price, w.cost),
         w.country, Settings.get("travel_type"), cap);
-      const boardTitle = departAt && cap && w.cost ? ` title="Take ${Fmt.esc(Fmt.money(cap * w.cost))}"` : "";
+      const take = departAt && cap && w.cost
+        ? `<span class="o-sub">Take ${Fmt.esc(Fmt.money(cap * w.cost))}</span>` : "";
       const board = departAt ? Fmt.board(departAt) : '<span class="muted">—</span>';
       let land;
       if (f && f.land_at) {
@@ -8966,7 +9355,7 @@ const ViewWatches = (() => {
         <td class="num">${Fmt.restock(due, w.quantity || 0, seen, until)}</td>
         <td class="num o-col-extra">${ppm === null ? '<span class="muted">—</span>'
             : `<span class="${ppm > 0 ? "go" : "muted"} money">${Fmt.esc(Fmt.price(ppm))}</span>`}</td>
-        <td class="num"${boardTitle}>${board}</td>
+        <td class="num">${board}${take}</td>
         <td class="num">${land}</td>
         <td class="num"><button type="button" class="o-icon" data-act="remove"
               data-id="${w.id}" title="Stop watching">&times;</button></td>
@@ -9658,6 +10047,15 @@ const ViewSettings = (() => {
       out.push(row(dot("go") + " Torn API key", "Saved in this browser.",
         `<button type="button" class="o-link" data-act="edit-key">Change</button>
          <button type="button" class="o-link" data-act="remove-key">Remove</button>`));
+      const logs = Torn.logsKnown();
+      if (logs === null) Torn.logAccess().then(() => Panel.refresh("settings")).catch(() => {});
+      out.push(row((logs ? dot("go") : noDot) + " Torn travel logs", logs
+        ? "Your runs are recorded from Torn's log of what you bought abroad."
+        : `Lets Torn Oracle record exactly what you buy abroad and what you pay.
+           <a href="${Torn.LOG_KEY_URL}" target="_blank" rel="noopener">Make a key with log access</a>
+           and save it as your Torn API key.`,
+        logs === null ? '<span class="o-state muted">Checking</span>'
+          : `<span class="o-state${logs ? " go" : " muted"}">${logs ? "On" : "Off"}</span>`, "is-wrap"));
     }
 
     if (haveToken) {
@@ -11119,7 +11517,7 @@ const Assist = (() => {
     const ready = shelves.length > 0 && (want > 0
       ? stock - Math.min(extraStock, room - free) >= want
       : room > free && extraStock >= room - free);
-    const watching = names ? "Watching " + names : "Pick items to watch on the Assist tab";
+    const waiting = names ? "Waiting for " + names : "Add items to your buy list on the Assist tab";
 
     const buy = () => {
       for (const x of shelves) {
@@ -11144,7 +11542,7 @@ const Assist = (() => {
                  note: "Hospital ends in " + Math.max(0, Math.round((hospEnd - Date.now()) / 1000))
                    + " s, before the restock." };
       }
-      if (!ready) return { label: watching, note: want + room - free + " slots to fill.", ready, watch: true };
+      if (!ready) return { label: waiting, note: want + room - free + " slots to fill.", ready, watch: true };
       if (meds > 0) {
         return { act: "use", ref: kit.med, ready, skip: "med",
                  label: "Med out (" + meds + " left)", note: "Restocked: " + stock + " in stock." };
@@ -11183,7 +11581,7 @@ const Assist = (() => {
     if (f.bought || skipped.leave) {
       return { act: "fly", label: "Fly home", note: room + " slots still free.", ready };
     }
-    return { label: watching, note: room + " slots to fill.", ready, watch: true, skip: "wait" };
+    return { label: waiting, note: room + " slots to fill.", ready, watch: true, skip: "wait" };
   }
 
   function tally(names) {
@@ -11659,7 +12057,7 @@ const ViewAssist = (() => {
     el.innerHTML = `
       <p class="o-note" style="margin:0 0 12px">This tab makes flying as safe and quick as possible.
         Once you set it up, a button appears at the top of the travel page. Click it to self-hosp
-        when you land, watch the shop for a restock, buy your items and fly home, all from one button.</p>
+        when you land, wait for a restock, buy your items and fly home, all from one button.</p>
       ${items}
       <div class="o-group"><h4>Trip kit</h4>
         <div class="o-field"><span class="o-field-label">Self-hosp item</span>
@@ -11697,7 +12095,7 @@ const ViewAssist = (() => {
             : "Your trip kit and other items to pack are kept."}</p>
         <p class="o-note">${toggle("assist_export", "Pack the best export for your destination")}</p>
       </div>
-      <div class="o-group"><h4>Tracked items</h4>
+      <div class="o-group"><h4>Buy list</h4>
         ${CashWarning.warning(track)}
         ${track.length ? `<div class="o-chips">${track.map((ref, i) => `
           <span class="o-chip is-on">${i + 1}. ${Fmt.esc(ref.name)}${!best && picked.some((p) => p.id === ref.id) ? `
@@ -11707,16 +12105,16 @@ const ViewAssist = (() => {
         <p class="o-note">${best
           ? "The most profitable items of the country you fly to. Your own list is kept for when this is off."
           : picked.length
-            ? "The first item in stock is bought first. Your plan's item is tracked after your own."
-            : track.length ? "This is your plan's item. Add items to track others."
+            ? "The first item in stock is bought first. Your plan's item comes after your own."
+            : track.length ? "This is your plan's item. Add items to buy others."
                            : "Add the items you fly for."}</p>
         ${!best && picked.length < Settings.MAX_TRACKED ? `<div class="o-keyform">
           <input type="text" data-track list="oracle-abroad-items" autocomplete="off"
                  placeholder="Add an item sold abroad">
           <button type="button" class="o-btn" data-act="track">Add</button></div>` : ""}
-        <p class="o-note">${toggle("assist_auto_track", "Track the best items")}
+        <p class="o-note">${toggle("assist_auto_track", "Buy the best items")}
           ${Assist.bestOn() && !best ? "<br>The list is set when you pick a destination." : ""}</p>
-        ${Assist.bestOn() ? `<div class="o-field"><span class="o-field-label">Best items to track</span>
+        ${Assist.bestOn() ? `<div class="o-field"><span class="o-field-label">How many best items</span>
           <input type="number" data-best-n min="1" max="${Settings.MAX_TRACKED}" step="1"
                  value="${Settings.get("assist_best_n")}"></div>` : ""}
       </div>
@@ -11745,7 +12143,7 @@ const ViewAssist = (() => {
     const hit = find(name, true);
     if (!hit) { tell("No item sold abroad is named " + name.trim() + ".", "warn"); return; }
     if (Settings.get("assist_track").some((r) => r.id === hit.id)) {
-      tell(hit.name + " is already tracked.", "warn");
+      tell(hit.name + " is already on your buy list.", "warn");
       return;
     }
     Settings.set("assist_track", [...Settings.get("assist_track"), { id: hit.id, name: hit.name }]);
@@ -11783,7 +12181,7 @@ const ViewAssist = (() => {
       bestN.addEventListener("change", () => {
         const n = Math.round(Number(bestN.value));
         if (!(n >= 1 && n <= Settings.MAX_TRACKED)) {
-          tell("Track between 1 and " + Settings.MAX_TRACKED + ".", "warn");
+          tell("Pick between 1 and " + Settings.MAX_TRACKED + ".", "warn");
           return;
         }
         Settings.set("assist_best_n", n);
@@ -12723,8 +13121,8 @@ const ExportWatch = (() => {
   };
 })();
 
-// Fork : onglet Assist, sous Tracked items, avertissement quand l'argent en main ne paie pas une valise pleine
-// d'un objet suivi (le suivi lui-même est natif depuis 2.6.9 : « Track the best items »).
+// Fork : onglet Assist, sous Buy list, avertissement quand l'argent en main ne paie pas une valise pleine
+// d'un objet suivi (le suivi lui-même est natif depuis 2.6.9 : « Buy the best items » depuis 2.6.28).
 const CashWarning = (() => {
   "use strict";
 
@@ -12987,103 +13385,16 @@ Env.ready().then(function boot() {
 
   Settings.load();
   ExportWatch.start();
-  if (!/sid=travel/.test(location.href)) return;
-  BazaarOpen.start();
-  TravelLock.start();
-  PresetButton.start();
-  setInterval(() => Assist.paint(), 10_000);  // fin d'hôpital vue même sans changement de la page
+  if (!Env.travelPage && !Env.caps.notify) return;
+  if (Env.travelPage) {
+    BazaarOpen.start();
+    TravelLock.start();
+    PresetButton.start();
+    setInterval(() => Assist.paint(), 10_000);  // fin d'hôpital vue même sans changement de la page
+  }
   Trip.load();
   Alerts.load();
-  Style.install();
-
-  Panel.register(ViewPlan);
-  Panel.register(ViewShops);
-  Panel.register(ViewExports);
-  Panel.register(ExportWatch.view);
-  Panel.register(ViewItems);
-  Panel.register(ViewWatches);
-  Panel.register(ViewMuseum);
-  Panel.register(ViewAssist);
-  Panel.register(ViewHistory);
-  Panel.register(ViewNews);
-  Panel.register(ViewSettings);
-
-  const panel = Panel.build();
-  let mode = Page.mode();
-
-  function placePanel() {
-    Assist.mount();
-    if (mode === "other") {
-      if (panel.parentNode) panel.parentNode.removeChild(panel);
-      return;
-    }
-    Page.place(panel, mode);
-  }
-
-  function applyMode(next) {
-    if (next === mode) return;
-    mode = next;
-    placePanel();
-    Panel.refresh();
-  }
-
-  placePanel();
-  Panel.startClock();
-  Panel.paintHead();
-  Panel.badges();
-  Prices.start();
-
-  let readForm = () => {};
-  Page.watch((next) => { applyMode(next); placePanel(); readForm(); });
-  const followLink = () => { Page.followLink(); Assist.paint(); };
-  followLink();
-  new MutationObserver(() => { Panel.applyTheme(); Assist.paint(); })
-    .observe(document.body, { attributes: true, attributeFilter: ["class"] });
-  window.addEventListener("hashchange", followLink);
-
-  Page.onTravelPress((code) => {
-    if (!Settings.get("confirm_travel")) return true;
-    const leg = Trip.currentLeg();
-    const planned = leg && leg.runtime.status === "pending" ? leg.country : null;
-    const to = Data.name(code);
-    return window.confirm(planned && planned !== code
-      ? to + ", not " + Data.name(planned) + "?\nYour plan flies to " + Data.name(planned) + "."
-      : "Are you sure you want to travel to " + to + "?");
-  });
-
-  let inventoryReads = 0;
-  readForm = Page.onFormChange((name, value) => {
-    if (!Settings.get("follow_page")) return;
-    if (name === "travelType") {
-      Settings.set("travel_type", value);
-      Panel.refresh();
-    }
-    if (name === "inventory") {
-      const read = ++inventoryReads;
-      Assist.keptPacked(value.items).then((kept) => {
-        if (kept === null || read !== inventoryReads) return;
-        const free = Math.max(1, value.slots - kept);
-        let moved = false;
-        if (Settings.get("capacity_from_page") && Settings.get("capacity") !== free) {
-          moved = Settings.set("capacity", free) || moved;
-        }
-        if (Settings.get("extra_slots_from_page")) {
-          if (Settings.get("extra_slots") !== value.special) {
-            moved = Settings.set("extra_slots", value.special) || moved;
-          }
-          if (value.specialType && Settings.get("extra_type") !== value.specialType) {
-            moved = Settings.set("extra_type", value.specialType) || moved;
-          }
-        }
-        if (moved) Panel.refresh();
-      });
-    }
-    if (name === "destination") {
-      ViewShops.follow(value);
-      Panel.refresh("shops");
-      Assist.paint();
-    }
-  });
+  if (Env.travelPage) mountPage();
 
   Tracker.onEvents((result) => {
     try { Alerts.onTracked(result); } catch (e) { Env.log.error("alerts failed", e); }
@@ -13143,7 +13454,7 @@ Env.ready().then(function boot() {
       Account.forget();
       Account.load(true);
       SettingsSync.forget();
-      SettingsSync.pull(true);
+      SettingsSync.pull();
       PlanSync.forget();
       PlanSync.pull();
       RunSync.forget();
@@ -13161,28 +13472,142 @@ Env.ready().then(function boot() {
     Assist.paint();
   });
 
-  if (Oracle.haveToken()) {
+  const SYNC_MS = 120_000;
+  const RETURN_MS = 30_000;
+
+  function sync(gap, always) {
+    const due = Env.due("sync_at", gap);
+    if (!Oracle.haveToken() || !(due || always)) return;
     Account.load();
-    SettingsSync.pull(true);
+    SettingsSync.pull();
     PlanSync.pull();
+    RunSync.flush();
   }
-  setInterval(() => { if (Env.visible()) SettingsSync.pull(false); }, 60_000);
-  setInterval(() => { if (Env.visible()) { PlanSync.pull(); RunSync.flush(); } }, 120_000);
+
+  sync(SYNC_MS, Env.travelPage);
+  setInterval(() => { if (Env.visible()) sync(SYNC_MS, false); }, 30_000);
 
   Tracker.start();
-  News.start();
+  Tracking.start();
+  if (Env.travelPage) News.start();
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       Tracker.poke();
-      SettingsSync.returned();
-      PlanSync.pull();
+      sync(RETURN_MS, false);
       Panel.applyTheme();
       Panel.refresh();
       Panel.fetchData(false);
     }
   });
-  Env.log.info("Torn Oracle " + Oracle.SCRIPT_VERSION + " loaded on " + mode + (Env.isPDA ? " (TornPDA)" : ""));
+  if (Env.travelPage) {
+    Env.log.info("Torn Oracle " + Oracle.SCRIPT_VERSION + " loaded on " + Page.mode()
+                 + (Env.isPDA ? " (TornPDA)" : ""));
+  }
+
+  function mountPage() {
+    Style.install();
+
+    Panel.register(ViewPlan);
+    Panel.register(ViewShops);
+    Panel.register(ViewExports);
+  Panel.register(ExportWatch.view);
+    Panel.register(ViewItems);
+    Panel.register(ViewWatches);
+    Panel.register(ViewMuseum);
+    Panel.register(ViewAssist);
+    Panel.register(ViewHistory);
+    Panel.register(ViewNews);
+    Panel.register(ViewSettings);
+
+    const panel = Panel.build();
+    let mode = Page.mode();
+
+    function placePanel() {
+      Assist.mount();
+      if (mode === "other") {
+        if (panel.parentNode) panel.parentNode.removeChild(panel);
+        return;
+      }
+      Page.place(panel, mode);
+    }
+
+    function applyMode(next) {
+      if (next === mode) return;
+      mode = next;
+      placePanel();
+      Panel.refresh();
+    }
+
+    placePanel();
+    Panel.startClock();
+    Panel.paintHead();
+    Panel.badges();
+    Prices.start();
+
+    let readForm = () => {};
+    Page.watch((next) => { applyMode(next); placePanel(); readForm(); });
+    const followLink = () => { Page.followLink(); Assist.paint(); };
+    followLink();
+    new MutationObserver(() => { Panel.applyTheme(); Assist.paint(); })
+      .observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("hashchange", followLink);
+
+    Page.onTravelPress((code) => {
+      const leg = Trip.currentLeg();
+      const planned = leg && leg.runtime.status === "pending" ? leg : null;
+      const run = planned && planned.country === code
+        ? { units: planned.units, name: planned.item_name, cost: planned.units * (planned.unit_cost || 0) }
+        : Tracking.runFor(code);
+      const cash = Page.cashOnHand();
+      const short = !!run && run.cost > 0 && cash !== null && cash < run.cost;
+      const lines = [];
+      if (short) {
+        lines.push("You have " + Fmt.money(cash) + " on hand. " + run.units + "x " + run.name
+                   + " costs " + Fmt.money(run.cost) + ".");
+      }
+      if (Settings.get("confirm_travel")) {
+        lines.push(planned && planned.country !== code
+          ? "Your plan flies to " + Data.name(planned.country) + ", not " + Data.name(code) + "."
+          : "Are you sure you want to travel to " + Data.name(code) + "?");
+      }
+      return lines.length ? { lines, warn: short, confirm: short ? "Travel anyway" : "Confirm travel" } : null;
+    });
+
+    let inventoryReads = 0;
+    readForm = Page.onFormChange((name, value) => {
+      if (!Settings.get("follow_page")) return;
+      if (name === "travelType") {
+        Settings.set("travel_type", value);
+        Panel.refresh();
+      }
+      if (name === "inventory") {
+        const read = ++inventoryReads;
+        Assist.keptPacked(value.items).then((kept) => {
+          if (kept === null || read !== inventoryReads) return;
+          const free = Math.max(1, value.slots - kept);
+          let moved = false;
+          if (Settings.get("capacity_from_page") && Settings.get("capacity") !== free) {
+            moved = Settings.set("capacity", free) || moved;
+          }
+          if (Settings.get("extra_slots_from_page")) {
+            if (Settings.get("extra_slots") !== value.special) {
+              moved = Settings.set("extra_slots", value.special) || moved;
+            }
+            if (value.specialType && Settings.get("extra_type") !== value.specialType) {
+              moved = Settings.set("extra_type", value.specialType) || moved;
+            }
+          }
+          if (moved) Panel.refresh();
+        });
+      }
+      if (name === "destination") {
+        ViewShops.follow(value);
+        Panel.refresh("shops");
+        Assist.paint();
+      }
+    });
+  }
 });
 
 })();

@@ -40,9 +40,9 @@ Travel agency, **Open bazaar** button left of TRAVEL: shown only when you own a 
 
 **Plan** tab, **change** / **Record** window: when you landed somewhere other than planned, the planned item is counted at the price seen on that country's shelf, not at the plan's price (Torn Oracle kept the plan's price, so the profit was wrong).
 
-## Tracked items
+## Buy list
 
-Torn Oracle's own **Track the best items** box (Assist tab) ranks items with the fork's margin (best channel above). With a self-hosp item set and a plan step to that country, only the plan's item is tracked: otherwise another item's restock would trigger the med-out and Assist would offer to buy that other item. A warning appears under **Tracked items** when your cash can't buy a full bag of a tracked item (`cash_warning.js`).
+("Tracked items" before 2.6.28.) Torn Oracle's own **Buy the best items** box (Assist tab) ranks items with the fork's margin (best channel above). With a self-hosp item set and a plan step to that country, only the plan's item is on the list: otherwise another item's restock would trigger the med-out and Assist would offer to buy that other item. A warning appears under **Buy list** when your cash can't buy a full bag of an item on it (`cash_warning.js`). Torn Oracle's own cash check, when you click TRAVEL, only covers the plan's item and your Board reminders.
 
 ## Presets
 
@@ -104,9 +104,9 @@ Onglet **Assist**, bouton **Fill** : quand il reste à ranger au moins autant d'
 
 Onglet **Plan**, fenêtre **change** / **Record** : quand tu as atterri ailleurs que prévu, l'objet prévu est compté au prix relevé dans le rayon de ce pays, pas au prix du plan (Torn Oracle gardait le prix du plan, d'où un profit faux).
 
-### Tracked items
+### Buy list
 
-La case native **Track the best items** (onglet Assist) classe les objets avec la marge du fork (meilleur canal, ci-dessus). Avec un objet de self-hosp réglé et une étape du plan vers ce pays, seul l'objet du plan est suivi : sinon le restock d'un autre objet déclencherait le med-out et Assist proposerait d'acheter cet autre objet. Un avertissement s'affiche sous **Tracked items** si ton argent en main ne paie pas une valise pleine d'un objet suivi (`cash_warning.js`).
+(« Tracked items » avant la 2.6.28.) La case native **Buy the best items** (onglet Assist) classe les objets avec la marge du fork (meilleur canal, ci-dessus). Avec un objet de self-hosp réglé et une étape du plan vers ce pays, seul l'objet du plan est dans la liste : sinon le restock d'un autre objet déclencherait le med-out et Assist proposerait d'acheter cet autre objet. Un avertissement s'affiche sous **Buy list** si ton argent en main ne paie pas une valise pleine d'un objet de la liste (`cash_warning.js`). Le contrôle natif, au clic sur TRAVEL, ne couvre que l'objet du plan et tes Board reminders.
 
 ### Presets
 

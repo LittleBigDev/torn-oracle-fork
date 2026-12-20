@@ -1,5 +1,5 @@
-// Fork : onglet Assist, sous Tracked items, avertissement quand l'argent en main ne paie pas une valise pleine
-// d'un objet suivi (le suivi lui-même est natif depuis 2.6.9 : « Track the best items »).
+// Fork : onglet Assist, sous Buy list, avertissement quand l'argent en main ne paie pas une valise pleine
+// d'un objet suivi (le suivi lui-même est natif depuis 2.6.9 : « Buy the best items » depuis 2.6.28).
 const CashWarning = (() => {
   "use strict";
 
