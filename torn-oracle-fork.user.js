@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.28-fork
+// @version      2.6.30-fork
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
-// @description  Fork de Torn Oracle: Travel 2.6.28 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
+// @description  Fork de Torn Oracle: Travel 2.6.30 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
 // @author       Ruinbringer
 // @license      GPL-3.0-only
 // @supportURL   https://discord.gg/uCkYscEJzr
@@ -414,8 +414,20 @@ const Data = (() => {
   }
 
   function name(code) {
+    if (typeof I18n !== "undefined") return I18n.country(code);
     const c = COUNTRIES[code];
     return c ? c.name : String(code || "").toUpperCase();
+  }
+
+  function typeName(type) {
+    if (typeof I18n !== "undefined") return I18n.itemType(type);
+    return type || "";
+  }
+
+  function travelLabel(code) {
+    if (typeof I18n !== "undefined") return I18n.travelType(code);
+    const t = TRAVEL_TYPES[code];
+    return t ? t.label : String(code || "");
   }
 
   const ITEM_TYPES = [
@@ -438,12 +450,1128 @@ const Data = (() => {
     codes: () => Object.keys(COUNTRIES),
     codeOfTornId: (id) => CODE_BY_TORN_ID[String(id)] || null,
     list: () => Object.values(COUNTRIES),
-    flightMinutes, profitPerMinute, playerSell, bazaarSell, unitSell, margin, channel, name, itemType,
+    flightMinutes, profitPerMinute, playerSell, bazaarSell, unitSell, margin, channel, name, typeName, travelLabel, itemType,
   };
+})();
+
+const I18n = (() => {
+  "use strict";
+
+  const COUNTRIES = {
+    mex: "墨西哥",
+    cay: "开曼群岛",
+    can: "加拿大",
+    haw: "夏威夷",
+    uni: "英国",
+    arg: "阿根廷",
+    swi: "瑞士",
+    jap: "日本",
+    chi: "中国",
+    uae: "阿联酋",
+    sou: "南非",
+  };
+
+  const ITEM_TYPES = {
+    Alcohol: "酒类",
+    Armor: "护甲",
+    Artifact: "古物",
+    Book: "书籍",
+    Booster: "增益物品",
+    Candy: "糖果",
+    Car: "车辆",
+    Clothing: "服装",
+    Collectible: "收藏品",
+    Defensive: "防具",
+    Drug: "药物",
+    "Energy Drink": "能量饮料",
+    Enhancer: "强化物品",
+    Flower: "鲜花",
+    Jewelry: "珠宝",
+    Material: "材料",
+    Medical: "医疗",
+    Melee: "近战武器",
+    Other: "其他",
+    Plushie: "玩偶",
+    Primary: "主武器",
+    Secondary: "副武器",
+    Special: "特殊物品",
+    "Supply Pack": "补给包",
+    Temporary: "消耗武器",
+    Tool: "工具",
+    Weapon: "武器",
+  };
+
+  const TRAVEL_TYPES = {
+    standard: "普通航班",
+    airstrip: "私人跑道",
+    wlt: "WLT 私人飞机",
+    business: "商务舱",
+  };
+
+  const PLURALS = {
+    "export": "项出口",
+    item: "件物品",
+    price: "项价格",
+    restock: "次补货",
+    run: "次飞行",
+    set: "套",
+    setting: "项设置",
+    value: "项值",
+  };
+
+  const ZH = {
+    "0 means no limit.": "填 0 表示不限制。",
+    "1 year": "1 年",
+    "24 hours": "24 小时",
+    "24-hour clock": "24 小时制",
+    "24h": "24 小时",
+    "3 days": "3 天",
+    "30 days": "30 天",
+    "3d": "3 天",
+    "7 days": "7 天",
+    "90 days": "90 天",
+    ["A Limited key is enough. It stays in this browser and is sent only to Torn. "
+      + "Creating an account sends it to Torn Oracle once to check it. "
+      + "Torn Oracle does not store it."]:
+      "Limited 权限密钥即可。密钥仅保存在此浏览器中，只发送给 Torn。"
+      + "创建账号时会发送给 Torn Oracle 验证一次，不会被存储。",
+    "A Limited key. It stays in this browser.": "Limited 密钥，仅保存在此浏览器中。",
+    "A free Torn Oracle account is needed. Create one in Settings with your Torn key.":
+      "需要免费的 Torn Oracle 账号。请在设置中使用您的 Torn 密钥创建。",
+    "A preset is already named {name}.": "已存在名为「{name}」的预设。",
+    "Abroad and back in Torn. 0 turns it off.": "在国外和返回 Torn 前都会提醒。填 0 关闭。",
+    "Account": "账号",
+    "Account ready. Shops, forecasts and plans work now.": "账号已就绪。商店、预测和计划功能现在可用。",
+    "Account required. Configure credentials in Settings, or use /token new on Discord.":
+      "需要账号。请在设置中配置凭据，或在 Discord 上使用 /token new。",
+    "Activate Torn Oracle account to view shops.": "请先激活 Torn Oracle 账号以查看商店。",
+    "Add": "添加",
+    "Add API key": "添加 API 密钥",
+    "Add an item sold abroad": "添加国外商店出售的物品",
+    "Add an item to pack": "添加要携带的物品",
+    "Add another item": "添加其他物品",
+    "Add at most 8 links.": "最多添加 8 个链接。",
+    "Add items to your buy list on the Assist tab": "在「助手」标签页向购买清单添加物品",
+    "Add key": "添加密钥",
+    "Add my key": "添加我的密钥",
+    "Add the items you fly for.": "添加您出差要买的物品。",
+    "Add your Torn API key": "添加您的 Torn API 密钥",
+    "Add your Torn API key first, or name a trader.": "请先添加您的 Torn API 密钥，或填写收购商。",
+    "Add your Torn API key in Settings to pick items.": "请在设置中添加 Torn API 密钥以选择物品。",
+    "Add your Torn API key to look up items.": "添加您的 Torn API 密钥以查询物品。",
+    "Add your Torn API key to pick items.": "添加您的 Torn API 密钥以选择物品。",
+    "Add your Torn API key to see your museum sets.": "添加您的 Torn API 密钥以查看博物馆套装。",
+    "Add your Torn API key to start.": "添加您的 Torn API 密钥即可开始。",
+    "Add your key first": "请先添加密钥",
+    "Add your {label} key": "添加您的 {label} 密钥",
+    "Added {date}": "添加于 {date}",
+    "Alert sound": "提醒音效",
+    "Alerts": "提醒",
+    "Alerts with the browser closed aren't available on this account yet.":
+      "此账号暂未开通关闭浏览器后的提醒功能。",
+    "All items": "全部物品",
+    "All runs flown.": "所有飞行已完成。",
+    "Amount": "数量",
+    "Are you sure you want to travel to {country}?": "确定要前往{country}吗？",
+    ["Asks before Torn's Travel button sends you abroad, "
+      + "and names your plan's country if you picked another one."]:
+      "在点击 Torn 的出发按钮前先确认。如果选错国家，会提示计划中的目的地。",
+    "Assist": "助手",
+    "Assist works with the start of the restock window.": "助手配合「补货窗口开始时落地」使用。",
+    ["Assist works with the start of the restock window. "
+      + "Your landing time is set to when stock is likely there."]:
+      "助手配合「补货窗口开始时落地」使用。您当前的落地时间设为「预计有货时」。",
+    "Automatic": "自动",
+    "Back in Torn": "已回到 Torn",
+    "Back in Torn. Get ready for your next run.": "已回到 Torn，请准备下一趟行程。",
+    "Bazaar listings are not available right now.": "暂时无法获取玩家摊位报价。",
+    "Bazaars cannot be read right now. Items without bazaar prices use Torn's market value.":
+      "暂时无法读取玩家摊位价格。没有摊位报价的物品将使用 Torn 市场价。",
+    "Best items in": "在以下国家买最佳物品",
+    "Best margin": "最高单件利润",
+    "Best price": "最优价",
+    "Board": "登机",
+    "Board now": "立即登机",
+    "Board now for {country}": "立即登机前往{country}",
+    "Board reminder on. You get an alert at every Board time.":
+      "已开启登机提醒，每次到达登机时间都会提醒您。",
+    "Board reminders": "登机提醒",
+    "Board, landing and fly-home alerts on this device.": "此设备上的登机、落地和返程提醒。",
+    "Bought": "已购买",
+    "Bought in {country}": "在{country}购买",
+    "Bought {units} x {name}": "已购 {units} x {name}",
+    "Browser and Discord": "浏览器与 Discord",
+    "Browser notifications": "浏览器通知",
+    "Buy": "购买",
+    ["Buy from bazaars in Torn and sell to the shop abroad. "
+      + "Bazaar price is the average of the 5 cheapest listings on TornW3B."]:
+      "在 Torn 玩家摊位买入，带到国外商店卖出。摊位价取 TornW3B 最低 5 条挂单均价。",
+    "Buy list": "购买清单",
+    "Buy once you are out of hospital.": "出院后即可购买。",
+    "Buy the best items": "购买最佳物品",
+    "Buy {amount} {name}": "购买 {amount} 个 {name}",
+    "Buy {units}x {item}": "购买 {units}x {item}",
+    "Buy {units}x {item} in {country}.": "在{country}购买 {units}x {item}。",
+    "Buy {what}.": "购买 {what}。",
+    "By country": "按国家",
+    "Cancel": "取消",
+    "Cash fell ${drop}. Nothing on the shelf matches. What did you buy?":
+      "现金减少了 ${drop}，但货架上没有匹配的物品。您买了什么？",
+    "Cash fell ${drop}. That is {item}, not {planned}. Confirm it in the panel.":
+      "现金减少了 ${drop}，对应 {item} 而非计划中的 {planned}。请在面板中确认。",
+    "Cash fell {drop}. No single item on the shelf matches.":
+      "现金减少了 {drop}，货架上没有单种物品与该金额匹配。",
+    "Cash fell {drop}. That is {item}, not {planned}.":
+      "现金减少了 {drop}，对应 {item} 而非计划中的 {planned}。",
+    "Cash to take": "需带现金",
+    "Category": "分类",
+    "Change": "更改",
+    "Cheapest in bazaars": "玩家摊位最低价",
+    "Cheapest on the item market": "物品市场最低价",
+    "Checking": "检查中",
+    "Checking the key with Torn…": "正在向 Torn 验证密钥…",
+    "Circulation": "流通量",
+    "City shops": "城市商店",
+    "Clear": "清空",
+    "Close": "关闭",
+    "Collapse all": "全部折叠",
+    "Company extra slots": "公司额外格子",
+    "Confidence and shelf when your flight lands": "落地时的置信度与货架余量",
+    "Confidence target": "目标置信度",
+    "Confirm before you fly": "出发前二次确认",
+    "Confirm purchase details.": "请确认购买明细。",
+    "Copied. Paste it into a bug report.": "已复制，可粘贴到问题反馈中。",
+    "Copy diagnostics": "复制诊断信息",
+    "Copy my settings": "复制我的设置",
+    ["Copy your travel configs, travel filters and Assist settings, or paste someone else's. "
+      + "Your key, account, alerts, travel method, suitcase size and company slots are not included."]:
+      "复制您的旅行配置、筛选条件和助手设置，或粘贴他人的配置。"
+      + "不包含密钥、账号、提醒、交通方式、行李箱容量和公司格子。",
+    "Could not reach Torn Oracle. Check your connection.": "无法连接 Torn Oracle，请检查网络。",
+    "Could not reach Torn.": "无法连接 Torn。",
+    "Could not reach the Torn API.": "无法连接 Torn API。",
+    "Could not reach {label}.": "无法连接 {label}。",
+    "Could not read the shelf": "无法读取货架",
+    "Count unknown": "数量未知",
+    "Countries": "国家",
+    "Countries for best items": "使用最佳物品的国家",
+    "Countries, categories, items, price, profit": "国家、分类、物品、价格与利润筛选",
+    "Country": "国家",
+    "Create a free Torn Oracle account": "创建免费的 Torn Oracle 账号",
+    "Create free account": "创建免费账号",
+    "Create my account": "创建我的账号",
+    "Creating your account…": "正在创建账号…",
+    "Delete": "删除",
+    "Delete every saved run? This cannot be undone.": "删除所有已保存的行程记录？此操作无法撤销。",
+    "Delete the preset {name}?": "删除预设「{name}」？",
+    "Delete this token? Anything signed in with it stops working.":
+      "删除此令牌？使用该令牌登录的所有设备将失效。",
+    "Delete trip history": "删除行程历史",
+    "Deleting": "正在删除",
+    "Departed": "已出发",
+    "Describe the problem.": "请描述遇到的问题。",
+    "Diagnostics": "诊断信息",
+    "Diagnostics for a bug report": "用于问题反馈的诊断信息",
+    "Did you buy?": "是否已购买？",
+    "Disabled. Alerts only reach you while a Torn tab is open.":
+      "已关闭。仅在打开 Torn 标签页时才能收到提醒。",
+    "Discord account not linked. Run /register on Discord with your Torn key.":
+      "尚未绑定 Discord 账号。请用您的 Torn 密钥在 Discord 上运行 /register。",
+    "Discord account not linked. Run /register on Discord.":
+      "尚未绑定 Discord 账号。请在 Discord 上运行 /register。",
+    "Discord alerts with this tab closed": "关闭标签页时的 Discord 提醒",
+    "Dismiss": "忽略",
+    "Display case not read. Counts are inventory only.": "未能读取展示柜，当前数量仅统计背包。",
+    "Done": "完成",
+    "Down {pct}% on the week before": "较前一周下降 {pct}%",
+    "Down {pct}% on the {days} days before": "较前 {days} 天下降 {pct}%",
+    "Each item can be in the kit once.": "每种物品在装备清单中只能添加一次。",
+    "Empty": "无货",
+    "Empty for {dur} before each restock": "每次补货前平均缺货 {dur}",
+    "Enter a price, like 830k.": "请输入价格，例如 830k。",
+    "Estimated restock passed. Recent shelf data unavailable.":
+      "预计补货时间已过，暂无最新货架数据。",
+    "Every country": "全部国家",
+    "Everything cleared.": "所有内容已清除。",
+    "Excluded categories": "排除的分类",
+    "Expand all": "全部展开",
+    "Expected restock": "预计补货",
+    "Expected restock time": "预计补货时间",
+    "Exports": "出口",
+    "Extra items may reduce how many items you can buy abroad.":
+      "额外携带的物品可能会占用您在国外购买物品的格子。",
+    "Extra slots hold": "额外格子类型",
+    "Fills your {room} free slots.": "填满剩余的 {room} 个空格。",
+    "Find {name}": "查找 {name}",
+    "Finish or leave it to fly.": "请完成或退出后再起飞。",
+    "Flowers": "鲜花",
+    "Fly": "起飞",
+    "Fly home": "飞回 Torn",
+    "Fly to {country} for {units}x {item}. Take ${cash}.":
+      "飞往{country}购买 {units}x {item}，请携带 ${cash}。",
+    "Fly to {where}": "飞往{where}",
+    "Flying home": "正在返程",
+    "Flying home · {time}": "正在返程 · {time}",
+    "Flying to {country}": "正在飞往{country}",
+    "Flying to {country} for {units}x {item}.": "正在飞往{country}购买 {units}x {item}。",
+    "Flying to {country} · lands in {time}": "正在飞往{country} · {time}后落地",
+    "Follow the page": "跟随页面状态",
+    "Follow this plan": "采用此计划",
+    "Forecasts": "补货预测",
+    "Forecasts aren't available on this account yet. Stock and restock times are.":
+      "此账号暂未开通预测功能，但可查看库存与补货时间。",
+    "Foreign shops": "国外商店",
+    "From your faction.": "来自帮派仓库。",
+    "From {cmd} on {discord}.": "通过 {discord} 的 {cmd} 获取。",
+    "Go": "前往",
+    "Help": "帮助",
+    "Highest price per item": "单件最高进价",
+    "History": "历史",
+    "Holding off on Torn API calls for a moment.": "暂停调用 Torn API 片刻。",
+    "Host": "运行环境",
+    "Hours to plan ahead": "提前规划小时数",
+    "How far ahead a plan reaches, up to 16 hours.": "计划覆盖的时间范围，最多 16 小时。",
+    "How long a departure may wait for it.": "为等待药物冷却而允许延后起飞的最长时间。",
+    "How many": "数量",
+    "How many best items": "最佳物品数量",
+    "I have a token": "我已有令牌",
+    "Import": "导入",
+    "Imported {count}.": "已导入 {count}。",
+    "In Torn": "在 Torn",
+    "In stock now": "当前有货",
+    "In the air": "飞行中",
+    "In use": "当前使用",
+    "In {country}": "在{country}",
+    "In {country} · off plan": "在{country} · 偏离计划",
+    "In {country}: {items}.": "在{country}：{items}。",
+    "In {place}": "在{place}",
+    "Item": "物品",
+    "Item categories": "物品分类",
+    "Item name": "物品名称",
+    "Item name or id": "物品名称或 ID",
+    "Item names, market values, and listings are read directly from Torn with your key.":
+      "物品名称、市场价与挂单数据通过您的密钥直接从 Torn 读取。",
+    "Item not found.": "未找到该物品。",
+    "Item {id}": "物品 {id}",
+    "Items": "物品",
+    "Items to sell abroad": "带到国外出售的物品",
+    "Items without your own price count profit at this discount to market value.":
+      "未自定义价格的物品将按市场价减去此折扣计算利润。",
+    "Items you carry per flight.": "每趟航班可携带的物品总数。",
+    "Keep trip history": "保留行程历史",
+    "Kept for countries where Buy the best items is off.":
+      "对未开启「购买最佳物品」的国家生效。",
+    "Key removed.": "密钥已移除。",
+    "Key saved for {name}.": "已为 {name} 保存密钥。",
+    "Land": "落地",
+    "Land at the start of the restock window": "补货窗口开始时落地",
+    "Land {time}": "{time} 落地",
+    "Landed": "已落地",
+    ["Landed in {country}, off plan. Buy what you came for. "
+      + "Torn Oracle re-plans when you get home."]:
+      "已落地{country}（偏离计划）。请自行购买物品，回到 Torn 后 Torn Oracle 会重新规划。",
+    "Landing": "落地",
+    "Landing in {where}": "即将在{where}落地",
+    "Landing time": "落地时机",
+    "Landing time, confidence, stock left": "落地时间、置信度与预计余量",
+    "Language / 语言": "Language / 语言",
+    "Language, minimal view, clock, stock sharing, trip history, presets":
+      "语言、精简视图、时钟、库存共享、行程历史与预设",
+    "Last 7 days": "最近 7 天",
+    "Last read {ago}.": "上次读取：{ago}。",
+    "Last tab": "上次打开的标签页",
+    "Least profit per item": "单件最低利润",
+    "Leave the trader empty to read your own list.": "收购商留空则读取您自己的价目表。",
+    ["Lets Torn Oracle record exactly what you buy abroad and what you pay. "
+      + "{link} and save it as your Torn API key."]:
+      "让 Torn Oracle 准确记录您在国外购买的物品和花费。{link}并保存为您的 Torn API 密钥。",
+    "Limit of {max} reached.": "已达到上限（{max} 项）。",
+    "Link": "绑定",
+    "Link a price list": "绑定价目表",
+    "Link your account first: run {cmd} on {discord} with the same Torn key.":
+      "请先绑定账号：用同一 Torn 密钥在 {discord} 上运行 {cmd}。",
+    "Link {label}": "绑定 {label}",
+    "Linked on another device. Add your TornExchange key to read the list here.":
+      "已在其他设备绑定。请在此添加 TornExchange 密钥以读取价目表。",
+    "Linked. Alerts and your plan can reach you there.":
+      "已绑定，提醒和行程计划可发送到您的 Discord。",
+    "Links can be at most 500 characters.": "链接长度不能超过 500 个字符。",
+    "Links must start with http:// or https://.": "链接必须以 http:// 或 https:// 开头。",
+    "Listed": "挂单量",
+    "Listing": "挂单",
+    "Load": "加载",
+    "Loaded {name}.": "已加载「{name}」。",
+    "Loading items…": "正在加载物品…",
+    "Loading watches…": "正在加载监控…",
+    "Loading your runs": "正在加载行程记录",
+    "Loading…": "加载中…",
+    "Longest wait for the cooldown": "最长等待冷却时间",
+    "Looks in your inventory.": "将从您的背包中查找。",
+    "Loud": "响亮",
+    "Lower finds more runs. Higher is safer.": "越低能找到的行程越多，越高越稳妥。",
+    "Make a key with log access": "创建带日志权限的密钥",
+    "Margin": "单件利润",
+    "Market value": "市场价",
+    "Market value less {cut}%": "市场价减 {cut}%",
+    "Med out ({n} left)": "用药出院（剩 {n}）",
+    "Med-out item": "出院医疗品",
+    "Med-out items to pack": "携带的出院医疗品",
+    "Minimal view": "精简视图",
+    "Move up": "上移",
+    "Museum": "博物馆",
+    "Name": "名称",
+    "Name the preset first.": "请先为预设命名。",
+    "Nearly home": "即将回到 Torn",
+    "Nearly there": "即将落地",
+    "Needed for shops, forecasts and plans.": "查看商店、预测和规划行程需要账号。",
+    "New": "新动态",
+    "New name": "新名称",
+    "New token for this browser": "为此浏览器生成新令牌",
+    "New token in use.": "已启用新令牌。",
+    "New watch": "新建监控",
+    "New: {title}": "新动态：{title}",
+    "New: {title} (+{n} more)": "新动态：{title}（另有 {n} 条）",
+    "News": "动态",
+    "Next run to {country}: no export pays there.": "下趟前往{country}：暂无盈利出口物品。",
+    "Next run to {country}: take {units} x {name} for {profit}.":
+      "下趟前往{country}：带 {units} x {name}，预计赚 {profit}。",
+    "Next: {label}.": "下一步：{label}。",
+    "Nice haul. Get ready for your next run.": "收获不错，准备下一趟行程吧。",
+    "No Torn API key saved yet.": "尚未保存 Torn API 密钥。",
+    "No announcements.": "暂无公告。",
+    "No backend API key registered. Run /register on Discord with your Torn key.":
+      "未登记后端 API 密钥。请用您的 Torn 密钥在 Discord 上运行 /register。",
+    "No bazaar lists this item.": "暂无玩家摊位出售此物品。",
+    "No buy list item is sold here": "此商店不出售清单中的物品",
+    "No category": "未分类",
+    "No data loaded.": "尚未加载数据。",
+    "No display case in Torn's answer.": "Torn 返回的数据中没有展示柜信息。",
+    "No foreign shop carries this item.": "没有国外商店出售此物品。",
+    "No foreign shop pays more than bazaars charge in Torn right now.":
+      "当前没有国外商店的收购价高于 Torn 玩家摊位价。",
+    "No item is named {name}.": "未找到名为「{name}」的物品。",
+    "No item market listings.": "物品市场暂无挂单。",
+    "No item sold abroad is named {name}.": "国外商店中没有名为「{name}」的物品。",
+    "No items sold abroad in these categories.": "这些分类下没有国外商店出售的物品。",
+    "No landing in the next {hours} hours finds stock.": "未来 {hours} 小时内没有预计有货的落地时机。",
+    "No museum set can be bought by flying.": "没有可通过飞行购买的博物馆套装。",
+    "No profitable flights found before this plan ends.": "在当前计划结束前未找到盈利航班。",
+    "No profitable flights found in the next {hours} hours.": "未来 {hours} 小时内未找到盈利航班。",
+    "No recorded depletion yet.": "尚无售罄记录。",
+    "No recorded restock yet.": "尚无补货记录。",
+    "No restock seen in this time.": "此时间段内未观测到补货。",
+    "No room for {name}.": "背包空间不足，装不下 {name}。",
+    "No runs in this period.": "此时间段内没有行程记录。",
+    "No runs saved yet. Your runs show up here after you fly them.":
+      "尚未保存行程。完成飞行后记录会显示在这里。",
+    "No set ready yet": "暂无可兑换套装",
+    "No stock data has been reported for this shop yet.": "该商店尚无库存上报数据。",
+    "No stock history for this item yet.": "该物品尚无库存历史。",
+    "No {name} in your inventory.": "背包中没有 {name}。",
+    "No {name} in your travel inventory.": "旅行背包中没有 {name}。",
+    "None": "无",
+    "None missed": "无错过",
+    "None selected means every category.": "不选表示包含全部分类。",
+    "None selected means every country.": "不选表示包含全部国家。",
+    "None selected means every country. Other countries use your buy list.":
+      "不选表示包含全部国家。未选中的国家使用您的购买清单。",
+    "Not confirmed": "未确认",
+    "Not linked. Run {cmd} on {discord} with your Torn key.":
+      "未绑定。请用您的 Torn 密钥在 {discord} 上运行 {cmd}。",
+    "Not recorded": "未记录",
+    "Not synced": "未同步",
+    "Not the planned country. Buys are still recorded.": "不是计划中的国家，购买仍会被记录。",
+    "Nothing bought": "未购买",
+    "Nothing loaded yet.": "尚未加载任何数据。",
+    "Nothing on this shelf": "货架上没有物品",
+    "Nothing recorded yet.": "尚无记录。",
+    "Off": "关",
+    "Off plan": "偏离计划",
+    "Off plan. Torn Oracle re-plans when you are home.":
+      "已偏离计划。回到 Torn 后 Torn Oracle 会重新规划。",
+    "Oldest reading: {ago}.": "最早读数：{ago}。",
+    "On": "开",
+    "On. Alerts sent in your Discord DMs when this tab is closed.":
+      "已开启。关闭此标签页时，提醒将发送到您的 Discord 私信。",
+    "On. Alerts sent in your private thread on Discord when this tab is closed.":
+      "已开启。关闭此标签页时，提醒将发送到您在 Discord 上的私密主题帖。",
+    "On. Alerts start when you make a plan.": "已开启，创建计划后即开始提醒。",
+    "Only {n} in stock.": "当前仅剩 {n} 件库存。",
+    "Open": "展开",
+    "Open Settings": "打开设置",
+    "Options": "选项",
+    "Other items to pack": "其他要携带的物品",
+    "Pack between 1 and {max}.": "携带数量需在 1 到 {max} 之间。",
+    "Pack the best export": "携带最佳出口商品",
+    "Pack the best export for your destination": "为当前目的地携带最佳出口商品",
+    "Pack {name} ({cur} of {total})": "装载 {name}（{cur}/{total}）",
+    "Pack {name} to sell": "装载 {name} 去出售",
+    "Packed": "已装载",
+    "Panel collapsed": "折叠面板",
+    "Paste settings here to import them": "在此粘贴设置以导入",
+    "Paste settings into the box first.": "请先将设置粘贴到输入框中。",
+    "Paste your TornExchange API key.": "请粘贴您的 TornExchange API 密钥。",
+    "Paste your key": "粘贴您的密钥",
+    "Paste your token": "粘贴您的令牌",
+    "Per flight hour": "每飞行小时",
+    "Per item": "单件",
+    "Pick a destination to see its best items.": "请选择一个目的地以查看其最佳物品。",
+    "Pick a plan to follow.": "选择一个要执行的计划。",
+    "Pick between 1 and {max}.": "请选择 1 到 {max} 之间的数字。",
+    "Pick items in a category to plan only those. A category with none picked plans all its items.":
+      "在分类中勾选特定物品可仅规划这些物品。未勾选任何物品的分类会规划该分类下全部物品。",
+    "Plan": "计划",
+    "Plan ahead": "提前规划",
+    "Plan all {type} items": "规划全部{type}物品",
+    "Plan around drug cooldown": "配合药物冷却规划",
+    "Plan complete": "计划已完成",
+    "Plan my runs": "规划行程",
+    "Plan summary": "计划总结",
+    "Planned for {time}. Re-plan to use current stock.": "原定于 {time}，请重新规划以使用最新库存。",
+    "Planned on stock up to {mins} minutes old.": "基于最多 {mins} 分钟前的库存数据规划。",
+    "Planning": "规划中",
+    "Planning…": "正在规划…",
+    ["Plans and boards count profit for items sold to players or to city shops. "
+      + "Best price counts each item at whichever pays more."]:
+      "计划与看板按卖给玩家或城市商店计算利润。「最优价」会为每件物品自动取较高的一方。",
+    "Player {id}": "玩家 {id}",
+    "Players": "玩家",
+    "Plays when an item on your buy list restocks and at your Board reminders.":
+      "在购买清单物品补货或到达登机提醒时间时播放。",
+    "Plushies": "玩偶",
+    "Position": "当前位置",
+    "Position unknown": "位置未知",
+    "Posts your plan to your Discord thread or DMs and updates it when you re-plan.":
+      "将您的计划发送到 Discord 主题帖或私信，并在重新规划时自动更新。",
+    "Preset name": "预设名称",
+    "Presets": "预设",
+    "Price": "价格",
+    "Price list": "价目表",
+    "Price list of": "价目表所属",
+    "Prices set by hand": "手动设置的价格",
+    "Profit": "利润",
+    "Profit is the margin expected when you bought. Runs are kept for one year.":
+      "利润按购买时的预期利润差计算。行程记录保留一年。",
+    "Profit per day": "每日利润",
+    "Profit per item": "单件利润",
+    "Profit per minute of flight time": "每分钟飞行利润",
+    "Profit per week": "每周利润",
+    "Profit/min": "利润/分",
+    "Purchase recorded. Fly home.": "购买已记录，请飞回 Torn。",
+    "Re-plan": "重新规划",
+    "Re-plan from now": "从现在重新规划",
+    "Re-plan to use it.": "请重新规划以应用此设置。",
+    "Re-plan to use the new landing time.": "请重新规划以使用新的落地时机。",
+    "Re-plan to use the new prices.": "请重新规划以使用新价格。",
+    "Re-plan to use the new value.": "请重新规划以使用新数值。",
+    "Re-plan to use them.": "请重新规划以应用更改。",
+    "Re-plan to use {hours} hours.": "请重新规划以使用 {hours} 小时范围。",
+    "Re-plan to {mode}.": "请重新规划以切换为{mode}。",
+    "Read more": "展开全文",
+    ["Read prices from a TornExchange or TornW3B price list, yours or the trader you sell to. "
+      + "Tap a margin on the Shops tab to set one item."]:
+      "从 TornExchange 或 TornW3B 价目表读取收购价（自己或指定收购商）。"
+      + "也可在「商店」标签页点击单件利润来单独设置。",
+    "Read your bag": "读取背包",
+    "Reading": "读取中",
+    "Reading Torn every": "Torn 轮询间隔",
+    "Reading position from Torn…": "正在从 Torn 读取位置…",
+    "Reading the history…": "正在读取历史记录…",
+    "Reading the price list…": "正在读取价目表…",
+    "Reading the shelf…": "正在读取货架…",
+    "Reading the shops…": "正在读取商店…",
+    "Reading the shop…": "正在读取商店…",
+    "Reading your museum sets…": "正在读取博物馆套装…",
+    "Reading your position.": "正在读取您的位置。",
+    "Reading {country} ({n} of {total})": "正在读取{country}（{n}/{total}）",
+    "Readings start {ago}": "读数始于 {ago}",
+    "Ready to fly.": "可以起飞。",
+    "Record": "记录",
+    "Record what you bought in {country}.": "记录您在{country}购买的物品。",
+    "Refresh": "刷新",
+    "Refresh data": "刷新数据",
+    "Reload": "重新加载",
+    "Remind me at Board time": "登机时间提醒我",
+    "Remind me at Board time for {name}": "在 {name} 的登机时间提醒我",
+    "Remove": "移除",
+    "Remove every setting, your key and your token from this browser?":
+      "从此浏览器中移除所有设置、密钥和令牌？",
+    "Rename": "重命名",
+    "Replace oldest sign-in": "替换最早的登录",
+    "Replacing your oldest sign-in…": "正在替换最早的登录…",
+    "Report #{id} sent. Thank you.": "反馈 #{id} 已发送，谢谢。",
+    "Report a problem": "反馈问题",
+    "Required for Oracle services. Create one below or run /token new on Discord.":
+      "使用 Oracle 服务需要令牌。在下方创建，或在 Discord 上运行 /token new。",
+    "Requires a Limited Access Key. Stored locally in your browser.":
+      "需要 Limited 权限密钥，仅保存在本地浏览器。",
+    "Reset": "重置",
+    "Reset all": "全部重置",
+    "Reset everything": "重置全部内容",
+    "Reset {count} set by hand?": "重置手动设置的 {count}？",
+    "Restock": "补货",
+    "Restock alerts": "补货提醒",
+    "Restocked": "已补货",
+    "Restocked: {stock} in stock.": "已补货：当前库存 {stock}。",
+    "Round trip profit per minute of flight": "往返每分钟飞行利润",
+    "Run": "行程",
+    "Runs": "行程",
+    "Save": "保存",
+    ["Save your travel configs, travel filters and Assist tab under a name and switch between them. "
+      + "Your presets follow you to your other devices."]:
+      "将旅行配置、筛选条件和助手设置保存为预设以便随时切换。预设会同步到您的其他设备。",
+    "Saved in this browser.": "已保存在此浏览器中。",
+    "Saved since {date}.": "已于 {date} 保存。",
+    "Saved {name}.": "已保存「{name}」。",
+    ["Saves your finished runs to your Torn Oracle account for one year. "
+      + "The History tab charts them."]:
+      "将已完成的行程保存到 Torn Oracle 账号并保留一年，可在「历史」标签页查看图表。",
+    "Screenshot links": "截图链接",
+    "Screenshot links, one per line": "截图链接，每行一个",
+    "Search": "搜索",
+    "Search for an item to see its cheapest listings in Torn and its foreign stock.":
+      "搜索物品以查看其在 Torn 的最低报价与国外商店库存。",
+    "Searching for the best plan": "正在寻找最佳计划",
+    "Searching…": "正在搜索…",
+    "Select all": "全选",
+    "Select {country}": "选择{country}",
+    "Self-hosp": "自残住院",
+    "Self-hosp item": "自残住院物品",
+    "Self-hosp items to pack": "携带的自残物品",
+    "Self-hosp used": "已使用自残物品",
+    "Sell abroad": "带出国卖",
+    "Sell other items to pack abroad": "出国出售其他携带物品",
+    "Sell to": "出售对象",
+    "Sell to {target}": "卖给{target}",
+    "Sell under market by": "低于市场价折扣",
+    "Sell {name} for": "出售 {name} 价格",
+    "Sell {n} {name}": "出售 {n} 个 {name}",
+    "Seller": "卖家",
+    "Sells for {price}, {from}. Tap to change.": "售价 {price}（{from}），点击修改。",
+    "Sells out in {dur} on average": "平均 {dur} 内售罄",
+    "Send report": "发送反馈",
+    ["Sends the stock and prices of the foreign shop you are viewing to Torn Oracle "
+      + "for restock times. Readings are stored without your name. "
+      + "The account that sent them is kept for 14 days."]:
+      "将您浏览的国外商店库存和价格上报给 Torn Oracle 以推算补货时间。"
+      + "数据不关联角色名，上报账号记录保留 14 天。",
+    ["Sent to the Torn Oracle developer with your diagnostics. "
+      + "Your key and token are not included."]:
+      "将连同诊断信息发送给 Torn Oracle 开发者，不包含您的密钥和令牌。",
+    "Set with the bell on the Shops tab.": "在「商店」标签页点击铃铛图标进行设置。",
+    "Sets your flight times.": "用于计算您的飞行时长。",
+    "Settings": "设置",
+    "Settings are in the box. Copy them from there.": "设置已填入输入框，请直接复制。",
+    "Settings copied.": "设置已复制。",
+    "Settings reset.": "设置已重置。",
+    "Share settings": "分享设置",
+    "Share shop stock": "共享商店库存",
+    "Shared settings": "共享设置",
+    "Shared with Discord /settings.": "与 Discord 的 /settings 同步。",
+    "Shelf checked {ago}{src}.": "货架检查于 {ago}{src}。",
+    "Shop pays": "商店收购价",
+    "Shops": "商店",
+    "Show all {n}": "显示全部 {n} 项",
+    "Show fewer": "收起部分",
+    "Show less": "收起",
+    "Show my plan on Discord": "在 Discord 显示我的计划",
+    "Shows only what you need to act.": "仅显示当前需要操作的内容。",
+    "Sign in to {what}.": "登录以{what}。",
+    "Sign in with a free account in Settings to see foreign shops.":
+      "请在设置中登录免费账号以查看国外商店。",
+    "Sign out": "退出登录",
+    "Sign out of Torn Oracle in this browser?": "在此浏览器中退出 Torn Oracle 登录？",
+    "Signed in as {name}.": "已登录为 {name}。",
+    "Signed in.": "已登录。",
+    "Signed out.": "已退出登录。",
+    "Skip": "跳过",
+    "Skipped {count} that did not fit.": "已跳过 {count}（格式或范围不匹配）。",
+    "Skips items that earn less.": "跳过单件利润低于该值的物品。",
+    "Slots your job adds for flowers or plushies only.": "公司职位提供的鲜花或玩偶专用格子。",
+    "Soft": "柔和",
+    "Some countries could not be forecast. Planned without them.":
+      "部分国家无法预测，已排除后完成规划。",
+    "Some stock may be gone.": "部分库存可能已经售出。",
+    "Something else": "其他物品",
+    "Something went wrong on Torn Oracle's side.": "Torn Oracle 服务器出错。",
+    "Soonest restock": "最快补货",
+    "Spent {amount}": "花费 {amount}",
+    "Start missed": "错过开始时间",
+    "Start of the restock window": "补货窗口开始时",
+    "Still on the ground": "尚未起飞",
+    "Still to board": "尚未登机",
+    "Stock": "库存",
+    "Stock and prices are live from this page.": "库存与价格直接来自当前页面。",
+    "Stock history": "库存历史",
+    "Stock history for {name}": "{name} 的库存历史",
+    "Stock left when you land": "落地时预计余量",
+    "Stock, restock times and forecasts come from its server.":
+      "库存、补货时间与预测数据来自其服务器。",
+    "Stop": "停止",
+    "Stop the reminder for {name}": "取消 {name} 的提醒",
+    "Stop watching": "取消监控",
+    "Suggested from the Shops tab you're currently viewing.": "根据您正在浏览的「商店」标签页推荐。",
+    "Suggested from the link you opened.": "根据您打开的链接推荐。",
+    "Suggested from your alert.": "根据您的提醒推荐。",
+    "Suggested from your plan.": "根据您的计划推荐。",
+    "Suitcase size": "行李箱容量",
+    "Switches the panel and Assist bar between English and Simplified Chinese.":
+      "在英文和简体中文之间切换面板与助手栏。",
+    "Synced": "已同步",
+    "Take": "携带",
+    "Take your drug first.": "请先服用药物。",
+    "Take {cash}": "携带 {cash}",
+    "Take {cash}.": "携带 {cash}。",
+    "Take {units} x {name}": "携带 {units} x {name}",
+    "Tap to set your price.": "点击设置您的售价。",
+    "Tell me when": "提醒条件",
+    "That Torn Oracle account no longer exists.": "该 Torn Oracle 账号已不存在。",
+    "That is a Torn API key. Paste your Torn Oracle token here.":
+      "这是 Torn API 密钥，请在此粘贴 Torn Oracle 令牌。",
+    "That is all your {name}.": "您的 {name} 已全部装载。",
+    "That is as many prices as you can set by hand. Reset some in Settings.":
+      "手动价格数量已达上限，请在设置中重置部分价格。",
+    "That is as many tokens as Torn Oracle allows. Delete an old one first.":
+      "令牌数量已达 Torn Oracle 上限，请先删除旧令牌。",
+    "That is as many watches as Torn Oracle allows. Remove one first.":
+      "监控数量已达 Torn Oracle 上限，请先移除一个。",
+    "That is not a Torn Oracle token. Tokens start with orc_.":
+      "这不是有效的 Torn Oracle 令牌。令牌以 orc_ 开头。",
+    "That price list has no prices.": "该价目表中没有价格数据。",
+    "That token is already gone.": "该令牌已不存在。",
+    "That watch is already gone.": "该监控已不存在。",
+    ["The Shops tab shows the country you pick on Torn. "
+      + "Plans use your flight type and free travel slots."]:
+      "「商店」标签页会自动显示您在 Torn 上选中的国家。计划会自动读取您的航班类型与空闲旅行格子。",
+    "The Torn API timed out.": "Torn API 请求超时。",
+    "The chance that stock is there when you land on a run that buys at once.":
+      "落地即买行程在您到达时仍有库存的概率。",
+    "The chance that stock is there when you land.": "落地时商店仍有库存的概率。",
+    "The description can be at most 4000 characters.": "描述最多不能超过 4000 个字符。",
+    "The first item in stock is bought first. Your plan's item comes after your own.":
+      "优先购买排在前面且有货的物品。计划中的物品排在您的清单之后。",
+    "The item market could not be read.": "无法读取物品市场数据。",
+    "The plan's time ran out.": "计划时间已结束。",
+    "The report is in the box. Copy it from there.": "诊断报告已填入输入框，请直接复制。",
+    "The search took too long and was abandoned.": "搜索耗时过长已中止。",
+    "The share of a full shelf that must still be there.": "落地时货架至少应剩余的满仓比例。",
+    "The shop could not be read. Only the planned item is listed.":
+      "无法读取该商店，仅列出计划中的物品。",
+    "The {country} shop could not be read. Planned without it.":
+      "无法读取{country}商店，已排除后完成规划。",
+    "The {label} list was read under a minute ago.": "{label} 价目表在 1 分钟内刚读取过。",
+    "Then buy {what}.": "然后购买 {what}。",
+    "Then the med-out is one press when stock arrives.": "补货到达时再按一次即可用药出院。",
+    "These are not Torn Oracle settings.": "这不是有效的 Torn Oracle 设置。",
+    "These arrive on {discord}. {cmd} there with your Torn key sets up both.":
+      "提醒将发送到 {discord}。在那里用 Torn 密钥运行 {cmd} 即可同时配置两项。",
+    "This Torn account cannot use Torn Oracle.": "此 Torn 账号无法使用 Torn Oracle。",
+    "This account has the most sign-ins allowed. Press again to replace the oldest.":
+      "该账号的登录数已达上限，再按一次将替换最早的登录。",
+    "This is your plan's item. Add items to buy others.":
+      "这是您计划中的物品。添加其他物品以自定义购买。",
+    "This key does not have enough access. Limited is the minimum.":
+      "此密钥权限不足，最低需要 Limited 权限。",
+    "This shop does not buy {name}.": "这家商店不收购 {name}。",
+    ["This tab makes flying as safe and quick as possible. Once you set it up, "
+      + "a button appears at the top of the travel page. Click it to self-hosp when you land, "
+      + "wait for a restock, buy your items and fly home, all from one button."]:
+      "此标签页让出行更安全快捷。配置完成后，旅行页面顶部会出现一个按钮。"
+      + "落地后点击即可自残住院、等待补货、购买物品并飞回 Torn，全部由一个按钮引导完成。",
+    ["This userscript manager cannot reach Torn Oracle. "
+      + "Tampermonkey, Violentmonkey and TornPDA can."]:
+      "当前脚本管理器无法访问 Torn Oracle。请使用 Tampermonkey、Violentmonkey 或 TornPDA。",
+    "This userscript manager cannot reach other sites.": "当前脚本管理器无法访问其他网站。",
+    ["This userscript manager cannot reach the Torn API. "
+      + "Tampermonkey, Violentmonkey and TornPDA can."]:
+      "当前脚本管理器无法访问 Torn API。请使用 Tampermonkey、Violentmonkey 或 TornPDA。",
+    "Time": "时间",
+    "Time to leave": "该出发了",
+    "Time to leave for {name} in {country}.": "该出发前往{country}购买 {name} 了。",
+    "Times a departure for when your drug cooldown ends.": "将起飞时间安排在药物冷却结束时。",
+    "To do": "待办",
+    "Today": "今天",
+    "Token deleted.": "令牌已删除。",
+    "Token id": "令牌 ID",
+    "Tokens": "令牌",
+    "Too many requests at once. Torn Oracle catches up in a moment.":
+      "同时请求过多，Torn Oracle 稍后会恢复。",
+    "Top items": "热门物品",
+    "Torn API key": "Torn API 密钥",
+    "Torn API key invalid. Update in Settings.": "Torn API 密钥无效，请在设置中更新。",
+    "Torn API key paused.": "Torn API 密钥已暂停。",
+    "Torn Oracle account": "Torn Oracle 账号",
+    "Torn Oracle asked for a moment. Trying again shortly.": "Torn Oracle 请求稍候，即将重试。",
+    "Torn Oracle could not answer that.": "Torn Oracle 无法响应此请求。",
+    "Torn Oracle could not see your wallet.": "Torn Oracle 无法查看您的钱包。",
+    "Torn Oracle is busy right now. Try again shortly.": "Torn Oracle 当前繁忙，请稍后重试。",
+    "Torn Oracle is not taking new accounts from the panel yet. Use /token new on Discord.":
+      "Torn Oracle 暂不支持在面板创建新账号。请在 Discord 上使用 /token new。",
+    "Torn Oracle missed your wallet on this stop. What did you buy?":
+      "Torn Oracle 未捕捉到此次钱包变动。您买了什么？",
+    "Torn Oracle needs an account to read the shops. Set one up in Settings.":
+      "需要 Torn Oracle 账号才能读取商店，请在设置中配置。",
+    "Torn Oracle no longer recognises this account. Set it up again in Settings.":
+      "Torn Oracle 已不再识别此账号，请在设置中重新配置。",
+    "Torn Oracle sent something this panel could not read.":
+      "Torn Oracle 返回了面板无法解析的数据。",
+    "Torn Oracle server": "Torn Oracle 服务器",
+    "Torn Oracle token": "Torn Oracle 令牌",
+    "Torn Oracle took too long to answer.": "Torn Oracle 响应超时。",
+    ["Torn Oracle: Travel is free to use. If you find it helpful, "
+      + "you can send a donation to {link}."]:
+      "Torn Oracle: Travel 免费使用。如果觉得有帮助，可以向 {link} 捐赠支持。",
+    "Torn daily API limit reached. Travel status resumes tomorrow.":
+      "已达 Torn 每日 API 上限，旅行状态将于明天恢复。",
+    "Torn did not accept that key.": "Torn 未接受该密钥。",
+    "Torn did not accept that.": "Torn 拒绝了该请求。",
+    "Torn is rate-limiting this key. Torn Oracle slows down and tries again.":
+      "Torn 正在对此密钥限流，Torn Oracle 将放慢频率并重试。",
+    "Torn key": "Torn 密钥",
+    "Torn key, Torn Oracle account, Discord": "Torn 密钥、Torn Oracle 账号与 Discord",
+    "Torn rejected your API key. Replace it in Settings.": "Torn 拒绝了您的 API 密钥，请在设置中更换。",
+    "Torn requests": "Torn 请求数",
+    "Torn sent no museum sets. Try again later.": "Torn 未返回博物馆套装数据，请稍后重试。",
+    "Torn sent something that was not JSON.": "Torn 返回的不是有效的 JSON 数据。",
+    "Torn sent something unreadable.": "Torn 返回了无法解析的数据。",
+    "Torn time": "Torn 时间",
+    "Torn travel logs": "Torn 旅行日志",
+    "Torn updates these counts once an hour. Last update {time}.":
+      "Torn 每小时更新一次这些数量。上次更新：{time}。",
+    "Torn's API is in maintenance. Nothing to do but wait.": "Torn API 正在维护，请耐心等待。",
+    "Torn's destination list is not on this page.": "此页面上没有 Torn 的目的地列表。",
+    "TornExchange API key": "TornExchange API 密钥",
+    "TornExchange asked to wait. Prices refresh after that.": "TornExchange 要求等待，稍后将刷新价格。",
+    "TornExchange did not accept that key.": "TornExchange 未接受该密钥。",
+    "TornExchange has no price list for {who}.": "TornExchange 上没有 {who} 的价目表。",
+    "TornW3B has no price list for {who}.": "TornW3B 上没有 {who} 的价目表。",
+    "TornW3B needs a Torn ID, like 1234567.": "TornW3B 需要填写 Torn ID，例如 1234567。",
+    "TornW3B price lists are public, so no key is needed.": "TornW3B 价目表是公开的，无需密钥。",
+    "TornW3B refused the request. Prices refresh later.": "TornW3B 拒绝了请求，稍后将刷新价格。",
+    "Trader": "收购商",
+    "Trader name or ID (empty for you)": "收购商名称或 ID（留空为自己）",
+    "Trader's Torn ID (empty for you)": "收购商 Torn ID（留空为自己）",
+    "Travel configs": "旅行配置",
+    "Travel filters": "旅行筛选",
+    "Travel method": "交通方式",
+    "Travel method, suitcase, timing, selling": "交通方式、行李箱、时机与出售设置",
+    "Travel status stale. Last read {ago}.": "旅行状态已过期，上次读取于 {ago}。",
+    "Trip history deleted.": "行程历史已删除。",
+    "Trip history is off. New runs are not saved.": "行程历史已关闭，新行程不会被保存。",
+    "Trip history is off. Turn on Keep trip history in Settings, Options.":
+      "行程历史已关闭。请在「设置」的「选项」中开启「保留行程历史」。",
+    "Trip history needs a Torn Oracle account. Set one up in Settings.":
+      "查看行程历史需要 Torn Oracle 账号，请在设置中配置。",
+    "Trip kit": "出行装备",
+    "Trip kit packed": "出行装备已装好",
+    "Try again": "重试",
+    "Type": "类型",
+    "Units under the shop price in the 10 cheapest bazaar listings":
+      "玩家摊位最低 10 条挂单中低于商店收购价的数量",
+    "Unknown": "未知",
+    "Unlink": "解绑",
+    "Unlink {label} on all your devices?": "在您的所有设备上解绑 {label}？",
+    "Unlink {label} on all your devices? Your TornExchange key is removed from this browser.":
+      "在您的所有设备上解绑 {label}？此浏览器中的 TornExchange 密钥也将被移除。",
+    "Up {pct}% on the week before": "较前一周上升 {pct}%",
+    "Up {pct}% on the {days} days before": "较前 {days} 天上升 {pct}%",
+    "Update": "更新",
+    "Update it from Greasyfork": "前往 Greasyfork 更新",
+    "Updated {ago}": "更新于 {ago}",
+    "Updating": "更新中",
+    "Wait for restock": "等待补货",
+    "Waiting for Torn Oracle": "等待 Torn Oracle 响应",
+    "Waiting for {names}": "等待 {names}",
+    "Waits for your drug cooldown.": "等待药物冷却结束。",
+    "Waits in hospital, safe from muggers.": "在医院等待补货，避免被抢劫。",
+    "Warn before landing": "落地前提前提醒",
+    "Watch an item": "监控物品",
+    "Watch an item to get a Discord alert when it restocks.":
+      "监控某件物品，补货时通过 Discord 收到提醒。",
+    "Watches": "监控",
+    "Week of {day}": "{day} 所在周",
+    "What did you buy?": "您买了什么？",
+    "What happened": "发生了什么",
+    "What happened, and what did you expect?": "实际发生了什么？您期望看到什么？",
+    "When stock is likely there": "预计有货时",
+    "When the shelf is expected to restock": "货架预计补货时间",
+    "When to land abroad": "落地时机",
+    "When to leave Torn": "从 Torn 出发时机",
+    ["When you land, the button sells the packed items that the shop there also sells. "
+      + "Your trip kit and other items to pack are kept."]:
+      "落地后，点击按钮会卖出所带物品中当地商店也出售的物品，同时保留出行装备和其他携带物品。",
+    ["When you land, the button sells the packed items that the shop there also sells. "
+      + "Your trip kit is kept."]:
+      "落地后，点击按钮会卖出所带物品中当地商店也出售的物品，同时保留出行装备。",
+    "Working…": "处理中…",
+    "Works once you are out of hospital.": "出院后即可使用。",
+    "Yesterday": "昨天",
+    "You are in a race.": "您正在参加赛车比赛。",
+    "You are in {where}": "您当前在{where}",
+    "You can keep {max} presets. Delete one first.": "最多可保存 {max} 个预设，请先删除一个。",
+    "You can self-hosp close to landing, or wait till after you land.":
+      "您可以在接近落地时自残住院，或等落地后再操作。",
+    "You can send 3 reports an hour. Try again later.": "每小时最多发送 3 次反馈，请稍后再试。",
+    "You have gone off plan. Torn Oracle re-plans when you land in Torn.":
+      "您已偏离计划。回到 Torn 后 Torn Oracle 会重新规划。",
+    "You have hit Torn's daily API limit. It resets tomorrow.":
+      "已达 Torn 每日 API 上限，明天重置。",
+    "You have no {name} of your own.": "您自己没有 {name}。",
+    "You have no {name}.": "您没有 {name}。",
+    "You have {cash} on hand. {units}x {name} costs {cost}.":
+      "手头现有现金 {cash}，购买 {units}x {name} 需要 {cost}。",
+    ["You land at the start of a restock window and wait in hospital for the restock. "
+      + "Plans still take runs that buy at once when those earn more."]:
+      "在补货窗口开始时落地并在医院等待补货。如果落地即买的行程利润更高，计划仍会优先选择。",
+    "You land in hospital.": "您落地后处于住院状态。",
+    "You land when stock is likely there and buy at once.": "在预计有货时落地并直接购买。",
+    "You stopped the plan.": "您已停止计划。",
+    "Your Torn Oracle script is out of date. {link}.": "您的 Torn Oracle 脚本版本过旧，{link}。",
+    "Your Torn key has been disabled. Make a new one and replace it in Settings.":
+      "您的 Torn 密钥已被禁用，请新建密钥并在设置中更换。",
+    "Your Torn key is missing. Re-save it in Settings.":
+      "您的 Torn 密钥缺失，请在设置中重新保存。",
+    "Your Torn key is paused. Un-pause it in Torn's API settings.":
+      "您的 Torn 密钥已暂停，请在 Torn API 设置中取消暂停。",
+    "Your Torn key was disabled for inactivity. Make a new one in Torn and replace it in Settings.":
+      "您的 Torn 密钥因长期未用被禁用，请在 Torn 新建并在设置中更换。",
+    "Your bag is full": "背包已满",
+    "Your bag is full.": "背包已满。",
+    "Your cash covers {n}.": "当前现金最多可买 {n} 个。",
+    "Your faction has no {name}.": "您的帮派仓库中没有 {name}。",
+    "Your flight has landed. Stock at landing is not shown.": "航班已落地，不再显示落地时库存。",
+    ["Your key is on your TornExchange profile page. "
+      + "It stays in this browser and is sent only to TornExchange."]:
+      "密钥位于您的 TornExchange 个人资料页，仅保存在此浏览器中，只发送给 TornExchange。",
+    "Your plan flies to {planned}, not {picked}.": "计划目的地是{planned}，不是{picked}。",
+    "Your price": "您的售价",
+    "Your price for {name}": "{name} 的自定义售价",
+    "Your runs are recorded from Torn's log of what you bought abroad.":
+      "您的行程依据 Torn 的国外购买日志自动记录。",
+    "Your saved Torn key was rejected. Replace it in Settings.":
+      "已保存的 Torn 密钥被拒绝，请在设置中更换。",
+    "Your sell price": "您的售价",
+    "Your sell prices": "您的出售价格",
+    "a foreign country": "国外",
+    "a foreign shop": "国外商店",
+    "abroad": "在国外",
+    "at the shop": "在商店",
+    "available": "可用",
+    "bazaars {price}": "摊位 {price}",
+    "below target": "低于目标",
+    "board now": "立即登机",
+    "bought": "已购",
+    "browser": "浏览器",
+    "capped": "已达上限",
+    "catch chance": "买到概率",
+    "change": "更改",
+    "check": "检查",
+    "due now": "即将补货",
+    "each": "每件",
+    "estimate expired": "预测已过期",
+    "expected": "预计",
+    "flown": "已飞",
+    "flying home": "正在返程",
+    "get restock alerts": "获取补货提醒",
+    "go now": "立即出发",
+    "gone": "已过时",
+    "h": "小时",
+    "home": "回到 Torn",
+    "home {time}": "{time} 回到 Torn",
+    "in stock": "有货",
+    "in the air": "飞行中",
+    "in {time}": "{time}后",
+    "inbound": "返程中",
+    "invalid": "无效",
+    "it restocks": "补货时",
+    "it sells out": "售罄时",
+    "just now": "刚刚",
+    "late": "已迟到",
+    "late by {dur}": "已晚点 {dur}",
+    "linked to Discord": "已绑定 Discord",
+    "market {price}": "市场 {price}",
+    "min": "分钟",
+    "never used": "从未使用",
+    "no Board time": "无登机时间",
+    "no Discord link": "未绑定 Discord",
+    "no buy": "未购买",
+    "no depletion seen": "未见售罄",
+    "no notifications": "无通知权限",
+    "no restock seen": "未见补货",
+    "no token": "无令牌",
+    "none in stock": "无库存",
+    "not read yet": "尚未读取",
+    "not recorded": "未记录",
+    "not seen yet": "尚无记录",
+    "not set": "未设置",
+    "not {country}": "不是{country}",
+    "now": "现在",
+    "ok": "正常",
+    "outbound": "去程中",
+    "paused": "已暂停",
+    "planned {item}": "计划买 {item}",
+    "reachable": "可连接",
+    "read {ago}": "{ago}读取",
+    "record": "记录",
+    "see the foreign shops": "查看国外商店",
+    "see what foreign shops pay": "查看国外商店收购价",
+    "this browser": "当前浏览器",
+    "token": "令牌",
+    "unavailable": "不可用",
+    "unknown": "未知",
+    "unknown ({why})": "未知（{why}）",
+    "until you board": "后登机",
+    "until you land": "后落地",
+    "until you're home": "后回到 Torn",
+    "used {ago}": "{ago}使用过",
+    "via {source}": "（经由 {source}）",
+    "was due": "预计已过",
+    "you": "您自己",
+    "you have landed": "您已落地",
+    "your account": "您的账号",
+    "your price": "自定义价",
+    "{amount} each": "单价 {amount}",
+    "{amount} total": "总计 {amount}",
+    "{country} is currently selected.": "当前已选{country}。",
+    "{count} set by hand": "已手动设置 {count}",
+    "{count} · best +{profit}": "{count} · 最高 +{profit}",
+    "{done} of {planned}": "{done}/{planned}",
+    "{dur} in the air": "飞行 {dur}",
+    "{err} Without forecasts there is nothing to plan.": "{err} 缺少预测数据，无法生成计划。",
+    "{from} to {to}": "{from} 至 {to}",
+    "{h}h": "{h} 小时",
+    "{h}h {m}m": "{h} 小时 {m} 分",
+    "{h}h {m}m ago": "{h} 小时 {m} 分钟前",
+    "{items} in the case.": "展示柜中有 {items}。",
+    "{items} missing": "还缺 {items}",
+    "{label} asked to wait. Try again later.": "{label} 要求等待，请稍后重试。",
+    "{label} could not answer.": "{label} 无法响应。",
+    "{label} linked. {count} read.": "已绑定 {label}，读取了 {count}。",
+    "{label} price": "{label} 价格",
+    "{label} prices": "{label} 价目表",
+    "{label} took too long to answer.": "{label} 响应超时。",
+    "{label}: that value is out of range.": "{label}：数值超出允许范围。",
+    "{left} / {budget} per minute": "每分钟剩余 {left} / {budget}",
+    "{mins} minutes past this run's departure. Re-plan to rebuild your day from now.":
+      "已错过此趟出发时间 {mins} 分钟。请重新规划以从现在开始安排。",
+    "{mins} minutes to Torn.": "距返回 Torn 还有 {mins} 分钟。",
+    "{mins} minutes to {country}.": "距抵达{country}还有 {mins} 分钟。",
+    "{mins} minutes to {country}. You are buying {units}x {item}.":
+      "距抵达{country}还有 {mins} 分钟，准备购买 {units}x {item}。",
+    "{m} min": "{m} 分钟",
+    "{m} min each way": "单程 {m} 分钟",
+    "{m}m": "{m} 分",
+    "{m}m ago": "{m} 分钟前",
+    "{names}, +{n} more": "{names} 及另外 {n} 项",
+    "{name} is already on your buy list.": "{name} 已在您的购买清单中。",
+    "{name} restock overdue.": "{name} 预计补货时间已过。",
+    "{name} restock {time}.": "{name} 预计 {time} 补货。",
+    "{name} stock, last {span}": "{name} 库存（最近 {span}）",
+    "{name}'s list": "{name} 的价目表",
+    "{n} bought": "已购 {n}",
+    "{n} countries": "{n} 个国家",
+    "{n} in stock": "库存 {n}",
+    "{n} items bought": "已购 {n} 件物品",
+    "{n} missed": "错过 {n}",
+    "{n} new": "{n} 条新动态",
+    "{n} not confirmed": "{n} 项未确认",
+    "{n} not recorded": "{n} 项未记录",
+    "{n} recent failures": "近期失败 {n} 次",
+    "{n} shops could not be read. Planned without them.": "{n} 家商店无法读取，已排除后完成规划。",
+    "{n} slots still free.": "还剩 {n} 个空格。",
+    "{n} slots to fill.": "待填满 {n} 个格子。",
+    "{n} with no buy": "{n} 趟未购买",
+    "{pct}% catch chance": "买到概率 {pct}%",
+    "{pct}% catch chance for the restock.": "此次补货买到概率 {pct}%。",
+    "{pct}% confidence": "置信度 {pct}%",
+    "{pct}% confidence at landing, ~{shelf} on the shelf.":
+      "落地置信度 {pct}%，货架预计余量约 {shelf}。",
+    "{pct}% confidence at landing.": "落地置信度 {pct}%。",
+    "{picked} of {total} picked": "已选 {picked}/{total}",
+    "{points} points per set": "每套 {points} 点数",
+    "{profit} for {units}": "{units} 件共赚 {profit}",
+    "{runs} for {profit}.": "{runs}，共赚 {profit}。",
+    "{runs} still to record.": "还有 {runs} 待记录。",
+    "{runs} · home {time}": "{runs} · {time} 回到 Torn",
+    "{runs} · {made} made · {expected} to come": "{runs} · 已赚 {made} · 预计再赚 {expected}",
+    "{runs}, {items}": "{runs}，{items}",
+    "{sets} ready": "{sets} 可兑换",
+    "{sets} ready · {points} points": "{sets} 可兑换 · {points} 点数",
+    "{sets} · {points} points": "{sets} · {points} 点数",
+    "{shelf} on shelf": "货架约剩 {shelf}",
+    "{shelf} on shelf · {pct}% confidence": "货架约剩 {shelf} · 置信度 {pct}%",
+    "{s}s": "{s} 秒",
+    "{s}s ago": "{s} 秒前",
+    "{total} at {each} each.": "总计 {total}（单价 {each}）。",
+    "{units}x {item} confirmed. Fly home.": "已确认购买 {units}x {item}，请飞回 Torn。",
+    "{units}x {item}, not {planned}. Booked at what you paid. Fly home.":
+      "实际购买了 {units}x {item}（非计划的 {planned}），已按实付记账，请飞回 Torn。",
+    "{what} arrive on Discord.": "{what}将发送到 Discord。",
+    "{what} in {where}": "在{where}的{what}",
+    "{where} · board for {country} in {time}": "{where} · {time}后登机前往{country}",
+    "{where} · no plan running": "{where} · 暂无运行中的计划",
+    "{where} · plan complete": "{where} · 计划已完成",
+    "{where} · {dur} past departure": "{where} · 已错过出发时间 {dur}",
+  };
+
+  function lang() {
+    if (typeof Settings === "undefined") return "en";
+    const v = typeof Settings.peek === "function" ? Settings.peek("lang") : Settings.get("lang");
+    return v === "zh" ? "zh" : "en";
+  }
+
+  function isZh() {
+    return lang() === "zh";
+  }
+
+  function locale() {
+    return isZh() ? "zh-CN" : [];
+  }
+
+  function fill(str, vars) {
+    if (!vars) return str;
+    return str.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : ""));
+  }
+
+  function t(en, vars) {
+    const key = String(en || "");
+    const raw = isZh() && Object.prototype.hasOwnProperty.call(ZH, key) ? ZH[key] : key;
+    return fill(raw, vars);
+  }
+
+  function country(code) {
+    if (isZh() && COUNTRIES[code]) return COUNTRIES[code];
+    const c = Data.COUNTRIES[code];
+    return c ? c.name : String(code || "").toUpperCase();
+  }
+
+  function itemType(type) {
+    if (isZh() && ITEM_TYPES[type]) return ITEM_TYPES[type];
+    return type || "";
+  }
+
+  function travelType(code) {
+    if (isZh() && TRAVEL_TYPES[code]) return TRAVEL_TYPES[code];
+    const row = Data.TRAVEL_TYPES[code];
+    return row ? row.label : String(code || "");
+  }
+
+  function plural(n, one, many) {
+    if (isZh()) {
+      const unit = PLURALS[one];
+      return unit ? n + " " + unit : n + " " + one;
+    }
+    return n + " " + (n === 1 ? one : (many || one + "s"));
+  }
+
+  return { lang, isZh, locale, t, country, itemType, travelType, plural, ZH };
 })();
 
 const Settings = (() => {
   "use strict";
+
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
 
   const KEY = "settings";
   const VERSION = 2;
@@ -459,7 +1587,7 @@ const Settings = (() => {
       label: "Token id" },
 
     { name: "travel_type", group: "configs", kind: "choice", def: "airstrip", sync: "travel_type",
-      choices: () => Object.entries(Data.TRAVEL_TYPES).map(([v, t]) => [v, t.label]),
+      choices: () => Object.keys(Data.TRAVEL_TYPES).map((v) => [v, Data.travelLabel(v)]),
       label: "Travel method",
       help: "Sets your flight times." },
     { name: "capacity", group: "configs", kind: "int", def: 28, min: 1, max: 500, sync: "capacity",
@@ -475,7 +1603,7 @@ const Settings = (() => {
     { name: "extra_slots_from_page", group: "configs", kind: "bool", def: true, hidden: true,
       label: "Automatic" },
     { name: "extra_type", group: "configs", kind: "choice", def: "Flower", sync: "extra_type",
-      choices: () => [["Flower", "Flowers"], ["Plushie", "Plushies"]],
+      choices: () => [["Flower", tr("Flowers")], ["Plushie", tr("Plushies")]],
       showIf: () => Settings.get("extra_slots") > 0,
       label: "Extra slots hold" },
     { name: "end_hours", group: "configs", kind: "number", def: 8, min: 0.5, max: 16, step: 0.5,
@@ -493,7 +1621,7 @@ const Settings = (() => {
       label: "Confirm before you fly",
       help: "Asks before Torn's Travel button sends you abroad, and names your plan's country if you picked another one." },
     { name: "sell_to", group: "configs", kind: "choice", def: "best", sync: "sell_to",
-      choices: () => [["players", "Players"], ["city", "City shops"], ["best", "Best price"]],
+      choices: () => [["players", tr("Players")], ["city", tr("City shops")], ["best", tr("Best price")]],
       label: "Sell to",
       help: "Plans and boards count profit for items sold to players or to city shops. Best price counts each item at whichever pays more." },
     { name: "haircut_pct", group: "configs", kind: "number", def: 5, min: 0, max: 99, step: 0.5,
@@ -501,7 +1629,7 @@ const Settings = (() => {
       label: "Sell under market by",
       help: "Items without your own price count profit at this discount to market value." },
     { name: "price_source", group: "configs", kind: "choice", def: "", hidden: true, sync: "price_source",
-      choices: () => [["", "None"], ["te", "TornExchange"], ["w3b", "TornW3B"]],
+      choices: () => [["", tr("None")], ["te", "TornExchange"], ["w3b", "TornW3B"]],
       label: "Price list" },
     { name: "price_trader", group: "configs", kind: "string", def: "", hidden: true, sync: "price_trader",
       label: "Price list of" },
@@ -531,20 +1659,20 @@ const Settings = (() => {
       help: "0 means no limit." },
 
     { name: "landing_aim", group: "landing", kind: "choice", def: "restock", sync: "landing_aim",
-      choices: () => [["restock", "Start of the restock window"], ["stock", "When stock is likely there"]],
+      choices: () => [["restock", tr("Start of the restock window")], ["stock", tr("When stock is likely there")]],
       label: "Landing time",
       help: () => Settings.get("landing_aim") === "stock"
-        ? "You land when stock is likely there and buy at once."
-        : "You land at the start of a restock window and wait in hospital for the restock. Plans still take runs that buy at once when those earn more.",
+        ? tr("You land when stock is likely there and buy at once.")
+        : tr("You land at the start of a restock window and wait in hospital for the restock. Plans still take runs that buy at once when those earn more."),
       warn: () => Settings.get("landing_aim") === "stock" && Settings.get("assist_kit").hosp
-        ? "Assist works with the start of the restock window." : "" },
+        ? tr("Assist works with the start of the restock window.") : "" },
     { name: "landing_target", group: "landing", kind: "number", def: 75, min: 0, max: 99, step: 5,
       unit: "%", sync: "landing_target", pct: true,
       label: "Confidence target",
       help: () => (Settings.get("landing_aim") === "stock"
-        ? "The chance that stock is there when you land."
-        : "The chance that stock is there when you land on a run that buys at once.")
-        + " Lower finds more runs. Higher is safer." },
+        ? tr("The chance that stock is there when you land.")
+        : tr("The chance that stock is there when you land on a run that buys at once."))
+        + " " + tr("Lower finds more runs. Higher is safer.") },
     { name: "landing_floor", group: "landing", kind: "number", def: 25, min: 0, max: 95, step: 5,
       unit: "%", sync: "landing_floor", pct: true,
       label: "Stock left when you land",
@@ -554,7 +1682,7 @@ const Settings = (() => {
       label: "Browser notifications",
       help: "Board, landing and fly-home alerts on this device." },
     { name: "restock_sound", group: "alerts", kind: "choice", def: "loud",
-      choices: () => [["off", "Off"], ["soft", "Soft"], ["loud", "Loud"]],
+      choices: () => [["off", tr("Off")], ["soft", tr("Soft")], ["loud", tr("Loud")]],
       label: "Alert sound",
       help: "Plays when an item on your buy list restocks and at your Board reminders." },
     { name: "approach_alert_mins", group: "alerts", kind: "int", def: 5, min: 0, max: 60,
@@ -578,6 +1706,8 @@ const Settings = (() => {
       sync: "assist_auto_track", label: "Buy the best items" },
     { name: "assist_best_n", group: "assist", kind: "int", def: 2, min: 1, max: 10, hidden: true,
       sync: "assist_best_n", label: "How many best items" },
+    { name: "assist_best_countries", group: "assist", kind: "codes", def: [], hidden: true,
+      sync: "assist_best_countries", label: "Countries for best items" },
     { name: "assist_export", group: "assist", kind: "bool", def: false, hidden: true,
       sync: "assist_export", label: "Pack the best export" },
     { name: "assist_sell_extras", group: "assist", kind: "bool", def: false, hidden: true,
@@ -589,6 +1719,10 @@ const Settings = (() => {
       label: "Panel collapsed" },
     { name: "tab", group: "options", kind: "string", def: "plan", hidden: true,
       label: "Last tab" },
+    { name: "lang", group: "options", kind: "choice", def: "en",
+      choices: () => [["en", "English"], ["zh", "简体中文"]],
+      label: "Language / 语言",
+      help: "Switches the panel and Assist bar between English and Simplified Chinese." },
     { name: "minimal", group: "options", kind: "bool", def: false,
       label: "Minimal view",
       help: "Shows only what you need to act." },
@@ -599,14 +1733,16 @@ const Settings = (() => {
       help: "The Shops tab shows the country you pick on Torn. Plans use your flight type and free travel slots." },
     { name: "share_stock", group: "options", kind: "bool", def: true,
       label: "Share shop stock",
-      help: "Sends the stock and prices of the foreign shop you are viewing to Torn Oracle for restock times. Readings are stored without your name. The account that sent them is kept for 14 days." },
+      help: "Sends the stock and prices of the foreign shop you are viewing to Torn Oracle for restock times. "
+        + "Readings are stored without your name. The account that sent them is kept for 14 days." },
     { name: "keep_history", group: "options", kind: "bool", def: true, sync: "keep_history",
       label: "Keep trip history",
       help: "Saves your finished runs to your Torn Oracle account for one year. The History tab charts them." },
   ];
 
   const MAX_MEDS = 20;
-  const MAX_TRACKED = 10;
+  const MAX_TRACKED = 50;
+  const MAX_BEST_N = 10;
   const MAX_TRACKING = 20;
   const MAX_EXTRAS = 10;
   const MAX_EXTRA_COUNT = 50;
@@ -616,6 +1752,7 @@ const Settings = (() => {
   for (const row of SCHEMA) BY_NAME[row.name] = row;
 
   let values = null;
+  let loading = false;
 
   function load() {
     const live = Env.read(KEY, null);
@@ -623,19 +1760,24 @@ const Settings = (() => {
     const at = (b) => (b && typeof b === "object" && Number(b.__at)) || 0;
     const stored = at(kept) > at(live) ? kept : live;
     if (!(stored && typeof stored === "object") && values !== null) return values;
-    const out = {};
-    for (const row of SCHEMA) out[row.name] = row.def;
-    if (stored && typeof stored === "object") {
-      const migrated = migrate(stored);
-      for (const row of SCHEMA) {
-        if (Object.prototype.hasOwnProperty.call(migrated, row.name)) {
-          const clean = coerce(row, migrated[row.name]);
-          if (clean !== undefined) out[row.name] = clean;
+    loading = true;
+    try {
+      const out = {};
+      for (const row of SCHEMA) out[row.name] = row.def;
+      if (stored && typeof stored === "object") {
+        const migrated = migrate(stored);
+        for (const row of SCHEMA) {
+          if (Object.prototype.hasOwnProperty.call(migrated, row.name)) {
+            const clean = coerce(row, migrated[row.name]);
+            if (clean !== undefined) out[row.name] = clean;
+          }
         }
       }
+      values = out;
+      return out;
+    } finally {
+      loading = false;
     }
-    values = out;
-    return out;
   }
 
   function migrate(stored) {
@@ -768,6 +1910,11 @@ const Settings = (() => {
 
   function get(name) {
     return all()[name];
+  }
+
+  function peek(name) {
+    if (values === null && !loading) load();
+    return values ? values[name] : BY_NAME[name]?.def;
   }
 
   const QUIET = new Set(["tab", "collapsed"]);
@@ -942,8 +2089,8 @@ const Settings = (() => {
   }
 
   return {
-    SCHEMA, BY_NAME, VERSION, MAX_MEDS, MAX_TRACKED, MAX_EXTRAS, MAX_EXTRA_COUNT, MAX_OWN_PRICES,
-    load, all, get, set, apply, sync, onChange, exportSafe, exportShared, importShared,
+    SCHEMA, BY_NAME, VERSION, MAX_MEDS, MAX_TRACKED, MAX_BEST_N, MAX_EXTRAS, MAX_EXTRA_COUNT, MAX_OWN_PRICES,
+    load, all, get, peek, set, apply, sync, onChange, exportSafe, exportShared, importShared,
     planCountries, aimAtRestock,
     MAX_PRESETS, MAX_PRESET_NAME, presets, applyPresets, savePreset, loadPreset, renamePreset, currentPreset, presetMatches,
     deletePreset,
@@ -1068,10 +2215,13 @@ const Bazaar = (() => {
 const Oracle = (() => {
   "use strict";
 
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
+
   const HOST = "https://torn-oracle.duckdns.org";
   const PREFIX = "/api/v1";
 
-  const SCRIPT_VERSION = "2.6.28";
+  const SCRIPT_VERSION = "2.6.30";
 
   let backoffUntil = 0;
   let consecutiveFailures = 0;
@@ -1122,7 +2272,7 @@ const Oracle = (() => {
   }
 
   function friendly(code) {
-    return MESSAGES[code] || FALLBACK;
+    return tr(MESSAGES[code] || FALLBACK);
   }
 
   function token() {
@@ -1478,6 +2628,9 @@ const PlanSync = (() => {
 const Prices = (() => {
   "use strict";
 
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
+
   const LIST_KEY = "price_list";
   const FRESH_MS = 30 * 60_000;
   const RETRY_MS = 5 * 60_000;
@@ -1554,9 +2707,9 @@ const Prices = (() => {
   }
 
   function unreachable(label, status) {
-    if (status === 0) return "Could not reach " + label + ".";
-    if (status === -1) return label + " took too long to answer.";
-    return label + " could not answer.";
+    if (status === 0) return tr("Could not reach {label}.", { label });
+    if (status === -1) return tr("{label} took too long to answer.", { label });
+    return tr("{label} could not answer.", { label });
   }
 
   async function readTE(who, whoText, key) {
@@ -1565,11 +2718,11 @@ const Prices = (() => {
     if (r.status === 429) {
       const secs = Number(r.body && r.body.retry_after) || 60;
       waitUntil = Date.now() + Math.max(secs, 60) * 1000;
-      throw new Error("TornExchange asked to wait. Prices refresh after that.");
+      throw new Error(tr("TornExchange asked to wait. Prices refresh after that."));
     }
-    if (r.status === 401) throw new Error("TornExchange did not accept that key.");
+    if (r.status === 401) throw new Error(tr("TornExchange did not accept that key."));
     if (r.status === 400 || r.status === 404) {
-      throw new Error("TornExchange has no price list for " + whoText + ".");
+      throw new Error(tr("TornExchange has no price list for {who}.", { who: whoText }));
     }
     const data = r.body && r.body.data;
     const rows = Array.isArray(data && data.items) ? data.items : Array.isArray(data) ? data : null;
@@ -1578,30 +2731,30 @@ const Prices = (() => {
   }
 
   async function readW3B(who, whoText) {
-    if (!/^\d+$/.test(who)) throw new Error("TornW3B needs a Torn ID, like 1234567.");
+    if (!/^\d+$/.test(who)) throw new Error(tr("TornW3B needs a Torn ID, like 1234567."));
     const r = await get("https://weav3r.dev/api/pricelist/" + who);
     if (r.status === 403 || r.status === 429) {
       waitUntil = Date.now() + REFUSED_MS;
-      throw new Error("TornW3B refused the request. Prices refresh later.");
+      throw new Error(tr("TornW3B refused the request. Prices refresh later."));
     }
     if (r.status === 400 || r.status === 404) {
-      throw new Error("TornW3B has no price list for " + whoText + ".");
+      throw new Error(tr("TornW3B has no price list for {who}.", { who: whoText }));
     }
     if (r.status !== 200 || !Array.isArray(r.body)) throw new Error(unreachable("TornW3B", r.status));
     return r.body.map((x) => [Number(x.itemId), Number(x.buyPrice)]);
   }
 
   async function fetchList(src, who, key) {
-    if (!Env.caps.xhr) throw new Error("This userscript manager cannot reach other sites.");
+    if (!Env.caps.xhr) throw new Error(tr("This userscript manager cannot reach other sites."));
     const id = who || await me();
-    if (!id) throw new Error("Add your Torn API key first, or name a trader.");
-    const whoText = who || "you";
+    if (!id) throw new Error(tr("Add your Torn API key first, or name a trader."));
+    const whoText = who || tr("you");
     const rows = src === "te" ? await readTE(id, whoText, key) : await readW3B(id, whoText);
     const items = {};
     for (const [itemId, p] of rows) {
       if (Number.isInteger(itemId) && itemId > 0 && p > 0) items[itemId] = Math.round(p);
     }
-    if (!Object.keys(items).length) throw new Error("That price list has no prices.");
+    if (!Object.keys(items).length) throw new Error(tr("That price list has no prices."));
     const k = listKey(src, who);
     return { key: k, at: Date.now(), items, name: list && list.key === k ? list.name : undefined };
   }
@@ -1626,7 +2779,7 @@ const Prices = (() => {
   }
 
   function changed() {
-    if (Trip.get().active) Panel.flash("Re-plan to use the new prices.");
+    if (Trip.get().active) Panel.flash(tr("Re-plan to use the new prices."));
     Panel.refresh();
   }
 
@@ -1637,8 +2790,10 @@ const Prices = (() => {
 
   async function link(src, who, key) {
     if (!SOURCES[src] || busy) return { ok: false, message: null };
-    if (Date.now() < waitUntil) return { ok: false, message: SOURCES[src].label + " asked to wait. Try again later." };
-    if (SOURCES[src].needsKey && !key) return { ok: false, message: "Paste your TornExchange API key." };
+    if (Date.now() < waitUntil) {
+      return { ok: false, message: tr("{label} asked to wait. Try again later.", { label: SOURCES[src].label }) };
+    }
+    if (SOURCES[src].needsKey && !key) return { ok: false, message: tr("Paste your TornExchange API key.") };
     busy = true;
     triedAt = Date.now();
     Panel.refresh("settings");
@@ -1653,7 +2808,13 @@ const Prices = (() => {
       error = null;
       Env.log.event("price list linked", SOURCES[src].label + ", " + Object.keys(next.items).length + " items");
       changed();
-      return { ok: true, message: SOURCES[src].label + " linked. " + Fmt.plural(Object.keys(next.items).length, "price") + " read." };
+      return {
+        ok: true,
+        message: tr("{label} linked. {count} read.", {
+          label: SOURCES[src].label,
+          count: Fmt.plural(Object.keys(next.items).length, "price"),
+        }),
+      };
     } catch (err) {
       Env.log.warn("price list link failed", err.message);
       return { ok: false, message: err.message };
@@ -1763,7 +2924,8 @@ const SettingsSync = (() => {
   const MARK_KEY = "settings_mark";
 
   const SEEDED = new Set(["assist_kit", "assist_track", "assist_auto_track", "assist_best_n",
-                          "assist_export", "assist_sell_extras", "plan_items", "extra_slots", "extra_type",
+                          "assist_best_countries", "assist_export", "assist_sell_extras",
+                          "plan_items", "extra_slots", "extra_type",
                           "own_prices", "price_source", "price_trader", "keep_history", "tracking"]);
   let pulledAt = 0;
   let pulling = false;
@@ -2080,6 +3242,9 @@ const Phase = (() => {
 const Torn = (() => {
   "use strict";
 
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
+
   const BASE = "https://api.torn.com/v2";
   const COMMENT = "Oracle Travel";
 
@@ -2142,7 +3307,7 @@ const Torn = (() => {
   }
 
   function friendly(code) {
-    return MESSAGES[code] || "Torn would not answer that request.";
+    return tr(MESSAGES[code] || "Torn would not answer that request.");
   }
 
   function raw(path, params) {
@@ -2152,8 +3317,8 @@ const Torn = (() => {
     const url = BASE + "/" + path.replace(/^\//, "") + "?" + query.toString();
     return new Promise((resolve, reject) => {
       if (!Env.caps.xhr) {
-        reject(new TornError(-1, "This userscript manager cannot reach the Torn "
-                                 + "API. Tampermonkey, Violentmonkey and TornPDA can."));
+        reject(new TornError(-1, tr("This userscript manager cannot reach the Torn API. "
+                                  + "Tampermonkey, Violentmonkey and TornPDA can.")));
         return;
       }
       Env.net({
@@ -2164,7 +3329,7 @@ const Torn = (() => {
         onload: (res) => {
           let payload;
           try { payload = JSON.parse(res.responseText); }
-          catch { reject(new TornError(-1, "Torn sent something that was not JSON.")); return; }
+          catch { reject(new TornError(-1, tr("Torn sent something that was not JSON."))); return; }
           if (payload && payload.error) {
             const code = Number(payload.error.code);
             reject(new TornError(code, friendly(code),
@@ -2173,17 +3338,17 @@ const Torn = (() => {
           }
           resolve(payload);
         },
-        onerror: () => reject(new TornError(-1, "Could not reach the Torn API.")),
-        ontimeout: () => reject(new TornError(-1, "The Torn API timed out.")),
+        onerror: () => reject(new TornError(-1, tr("Could not reach the Torn API."))),
+        ontimeout: () => reject(new TornError(-1, tr("The Torn API timed out."))),
       });
     });
   }
 
   async function get(path, { params = null, ttl = 0, priority = false } = {}) {
-    if (!haveKey()) throw new TornError(-1, "No Torn API key saved yet.");
+    if (!haveKey()) throw new TornError(-1, tr("No Torn API key saved yet."));
     reconcile();
     if (keyState === "invalid") {
-      throw new TornError(2, "Your saved Torn key was rejected. Replace it in Settings.");
+      throw new TornError(2, tr("Your saved Torn key was rejected. Replace it in Settings."));
     }
 
     const cacheKey = path + "?" + new URLSearchParams(params || {}).toString();
@@ -2198,7 +3363,7 @@ const Torn = (() => {
     if (Date.now() < limitedUntil || (!priority && budgetLeft() <= 2)) {
       const hit = cache.get(cacheKey);
       if (hit) return hit.payload;
-      throw new TornError(-2, "Holding off on Torn API calls for a moment.");
+      throw new TornError(-2, tr("Holding off on Torn API calls for a moment."));
     }
 
     stamps.push(Date.now());
@@ -2308,9 +3473,8 @@ const Torn = (() => {
     const url = BASE + "/user/basic?" + query.toString();
     return new Promise((resolve) => {
       if (!Env.caps.xhr) {
-        resolve({ ok: false, message: "This userscript manager cannot reach the "
-                                    + "Torn API. Tampermonkey, Violentmonkey and "
-                                    + "TornPDA can." });
+        resolve({ ok: false, message: tr("This userscript manager cannot reach the Torn API. "
+                                       + "Tampermonkey, Violentmonkey and TornPDA can.") });
         return;
       }
       Env.net({
@@ -2318,7 +3482,7 @@ const Torn = (() => {
         onload: (res) => {
           let payload;
           try { payload = JSON.parse(res.responseText); }
-          catch { resolve({ ok: false, message: "Torn sent something unreadable." }); return; }
+          catch { resolve({ ok: false, message: tr("Torn sent something unreadable.") }); return; }
           if (payload && payload.error) {
             resolve({ ok: false, message: friendly(Number(payload.error.code)) });
             return;
@@ -2326,8 +3490,8 @@ const Torn = (() => {
           const inner = (payload && (payload.profile || payload.basic)) || {};
           resolve({ ok: true, id: inner.id || null, name: inner.name || null });
         },
-        onerror: () => resolve({ ok: false, message: "Could not reach the Torn API." }),
-        ontimeout: () => resolve({ ok: false, message: "The Torn API timed out." }),
+        onerror: () => resolve({ ok: false, message: tr("Could not reach the Torn API.") }),
+        ontimeout: () => resolve({ ok: false, message: tr("The Torn API timed out.") }),
       });
     });
   }
@@ -3761,6 +4925,9 @@ const Tracker = (() => {
 const Alerts = (() => {
   "use strict";
 
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
+
   const STORE_KEY = "alerts_fired";
 
   const KINDS = {
@@ -3879,7 +5046,7 @@ const Alerts = (() => {
     save();
 
     const spec = KINDS[kind] || { title: kind };
-    const title = (options && options.title) || spec.title;
+    const title = (options && options.title) || tr(spec.title);
     const code = options && options.code;
     Env.toast(title, body, () => {
       try { window.focus(); } catch {}
@@ -3900,21 +5067,21 @@ const Alerts = (() => {
         case "departed":
           if (ev.offPlan) {
             fire("offplan", idx,
-                 "You have gone off plan. Torn Oracle re-plans when you land in Torn.");
+                 tr("You have gone off plan. Torn Oracle re-plans when you land in Torn."));
           } else {
             fire("departed", idx,
-                 "Flying to " + Data.name(ev.leg.country) + " for "
-                 + ev.leg.units + "x " + ev.leg.item_name + ".");
+                 tr("Flying to {country} for {units}x {item}.",
+                    { country: Data.name(ev.leg.country), units: ev.leg.units, item: ev.leg.item_name }));
           }
           break;
         case "landed":
           if (ev.leg) {
             const flew = ev.leg.runtime.flewTo;
             fire("landed", idx, flew
-              ? "Landed in " + Data.name(flew) + ", off plan. Buy what you came "
-                + "for. Torn Oracle re-plans when you get home."
-              : "Buy " + ev.leg.units + "x " + ev.leg.item_name + " in "
-                + Data.name(ev.leg.country) + ".");
+              ? tr("Landed in {country}, off plan. Buy what you came for. Torn Oracle re-plans when you get home.",
+                   { country: Data.name(flew) })
+              : tr("Buy {units}x {item} in {country}.",
+                   { units: ev.leg.units, item: ev.leg.item_name, country: Data.name(ev.leg.country) }));
           }
           break;
         case "bought":
@@ -3923,9 +5090,10 @@ const Alerts = (() => {
           }
           fire("bought", idx,
                ev.swappedFrom
-                 ? ev.units + "x " + ev.item + ", not " + ev.swappedFrom
-                   + ". Booked at what you paid. Fly home."
-                 : ev.units + "x " + ev.leg.item_name + " confirmed. Fly home.");
+                 ? tr("{units}x {item}, not {planned}. Booked at what you paid. Fly home.",
+                      { units: ev.units, item: ev.item, planned: ev.swappedFrom })
+                 : tr("{units}x {item} confirmed. Fly home.",
+                      { units: ev.units, item: ev.leg.item_name }));
           break;
         case "ambiguous":
           fire("ambiguous", idx, askText(ev));
@@ -3934,8 +5102,8 @@ const Alerts = (() => {
           const rt = ev.leg ? ev.leg.runtime : null;
           const carried = rt && Trip.unitsBought(rt) > 0;
           fire("home", idx, carried
-            ? "Nice haul. Get ready for your next run."
-            : "Back in Torn. Get ready for your next run.");
+            ? tr("Nice haul. Get ready for your next run.")
+            : tr("Back in Torn. Get ready for your next run."));
           break;
         }
         default:
@@ -3949,14 +5117,18 @@ const Alerts = (() => {
 
   function askText(ev) {
     if (ev.drop === null || ev.drop === undefined) {
-      return "Torn Oracle missed your wallet on this stop. What did you buy?";
+      return tr("Torn Oracle missed your wallet on this stop. What did you buy?");
     }
     if (ev.itemName) {
-      return "Cash fell $" + ev.drop.toLocaleString() + ". That is "
-           + ev.itemName + ", not " + ev.leg.item_name + ". Confirm it in the panel.";
+      return tr("Cash fell ${drop}. That is {item}, not {planned}. Confirm it in the panel.", {
+        drop: ev.drop.toLocaleString(),
+        item: ev.itemName,
+        planned: ev.leg.item_name,
+      });
     }
-    return "Cash fell $" + ev.drop.toLocaleString() + ". Nothing on the shelf "
-         + "matches. What did you buy?";
+    return tr("Cash fell ${drop}. Nothing on the shelf matches. What did you buy?", {
+      drop: ev.drop.toLocaleString(),
+    });
   }
 
   function prompts(now) {
@@ -3968,16 +5140,19 @@ const Alerts = (() => {
 
     const leg = s.legs[i];
     if (leg.depart - now <= 60_000 && leg.depart - now > -Trip.LATE_SOFT_MS) {
-      fire("board", i, "Fly to " + Data.name(leg.country) + " for "
-                       + leg.units + "x " + leg.item_name + ". Take $"
-                       + Math.round(leg.units * (leg.unit_cost || 0)).toLocaleString() + ".",
-           { code: leg.country });
+      fire("board", i, tr("Fly to {country} for {units}x {item}. Take ${cash}.", {
+        country: Data.name(leg.country),
+        units: leg.units,
+        item: leg.item_name,
+        cash: Math.round(leg.units * (leg.unit_cost || 0)).toLocaleString(),
+      }), { code: leg.country });
     }
 
     const late = Trip.lateness(now);
     if (late && late.soft) {
-      fire("late", i, Math.round(late.by / 60_000) + " minutes past this run's "
-                      + "departure. Re-plan to rebuild your day from now.");
+      fire("late", i, tr("{mins} minutes past this run's departure. Re-plan to rebuild your day from now.", {
+        mins: Math.round(late.by / 60_000),
+      }));
     }
   }
 
@@ -3992,15 +5167,19 @@ const Alerts = (() => {
     const left = arrival - now;
     if (left <= 0 || left > mins * 60_000) return;
     if (s.phase === "inbound") {
-      fire("nearhome", i, Math.max(1, Math.round(left / 60_000)) + " minutes to Torn.");
+      fire("nearhome", i, tr("{mins} minutes to Torn.", { mins: Math.max(1, Math.round(left / 60_000)) }));
       return;
     }
     const flew = s.runtime[i].flewTo;
-    fire("approach", i,
-         Math.max(1, Math.round(left / 60_000)) + " minutes to "
-         + Data.name(Trip.legCountry(i)) + "."
-         + (flew ? "" : " You are buying " + s.legs[i].units + "x "
-                        + s.legs[i].item_name + "."));
+    const m = Math.max(1, Math.round(left / 60_000));
+    fire("approach", i, flew
+      ? tr("{mins} minutes to {country}.", { mins: m, country: Data.name(Trip.legCountry(i)) })
+      : tr("{mins} minutes to {country}. You are buying {units}x {item}.", {
+        mins: m,
+        country: Data.name(Trip.legCountry(i)),
+        units: s.legs[i].units,
+        item: s.legs[i].item_name,
+      }));
   }
 
   function drainUnreported() {
@@ -4026,6 +5205,9 @@ const Alerts = (() => {
 
 const Escort = (() => {
   "use strict";
+
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
 
   const BEAT_MS = 45_000;
   const BEAT_KEY = "escort_beat_at";
@@ -4173,7 +5355,7 @@ const Escort = (() => {
     } catch (err) {
       forgetHeld();
       uploadError = err.code === "premium_required"
-        ? "Alerts with the browser closed aren't available on this account yet."
+        ? tr("Alerts with the browser closed aren't available on this account yet.")
         : err.message;
       Env.log.warn("escort upload failed", why(err));
       Bus.emit("escort", state());
@@ -4261,32 +5443,34 @@ const Escort = (() => {
 
   function explain() {
     if (!Oracle.haveToken()) {
-      return { ok: false, text: "Account required. Configure credentials in Settings, "
-                                + "or use /token new on Discord." };
+      return { ok: false, text: tr("Account required. Configure credentials in Settings, "
+                                + "or use /token new on Discord.") };
     }
     if (!Settings.get("escort_on")) {
-      return { ok: true, text: "Disabled. Alerts only reach you while a Torn tab is open." };
+      return { ok: true, text: tr("Disabled. Alerts only reach you while a Torn tab is open.") };
     }
     if (Account.knownWithoutDiscord()) {
-      return { ok: false, text: "Discord account not linked. Run /register on Discord with your Torn key." };
+      return { ok: false, text: tr("Discord account not linked. Run /register on Discord with your Torn key.") };
     }
     const have = held();
     const delivery = have ? have.delivery : null;
     if (delivery && delivery.discord === false) {
-      return { ok: false, text: "Discord account not linked. Run /register on Discord." };
+      return { ok: false, text: tr("Discord account not linked. Run /register on Discord.") };
     }
     if (delivery && delivery.key === false) {
-      return { ok: false, text: "No backend API key registered. Run /register on Discord with your Torn key." };
+      return { ok: false, text: tr("No backend API key registered. Run /register on Discord with your Torn key.") };
     }
     const bad = trouble();
     if (bad) return { ok: false, text: bad };
     if (have) {
-      const where = delivery && delivery.where === "dm"
-        ? "in your Discord DMs"
-        : "in your private thread on Discord";
-      return { ok: true, text: "On. Alerts sent " + where + " when this tab is closed." };
+      return {
+        ok: true,
+        text: delivery && delivery.where === "dm"
+          ? tr("On. Alerts sent in your Discord DMs when this tab is closed.")
+          : tr("On. Alerts sent in your private thread on Discord when this tab is closed."),
+      };
     }
-    return { ok: true, text: "On. Alerts start when you make a plan." };
+    return { ok: true, text: tr("On. Alerts start when you make a plan.") };
   }
 
   return { enabled, upload, clear, sync, beat, state, explain, fingerprint, forget, held, payload };
@@ -4630,7 +5814,7 @@ function plannerCore() {
         : it.market_value > 0
           ? it.market_value * (BAZAAR[(it.type || "").trim().toLowerCase()] ?? 0.27) : null;
       // Fork : prix de rachat en ville seulement si une boutique de Torn rachète l'objet (Xanax : aucune)
-      const RACHAT = ["9mm Uzi", "AK-47", "African Violet", "Afro Comb", "Ambergris Lump", "ArmaLite M-15A4", "Axe", "BT MP9", "Banana Orchid", "Bear Gall", "Bearer Bond", "Bikini", "Blowgun", "Bo Staff", "Bottle of Sake", "Bottle of Tequila", "Bushmaster Carbon 15", "Camel Plushie", "Ceibo Flower", "Chain Whip", "Chamois Plushie", "Cherry Blossom", "Chopsticks", "Claymore Mine", "Claymore Sword", "Cobra Derringer", "Coconut Bra", "Combat Boots", "Combat Gloves", "Combat Helmet", "Combat Pants", "Combat Vest", "Compass", "Counterfeit Manga", "Crazy Straw", "Cricket Bat", "Crocus", "Crossbow", "Dahlia", "Dart Board", "Desert Eagle", "Diamond Bladed Knife", "Diving Gloves", "Edelweiss", "Elephant Statue", "Enfield SA-80", "Ephedrine Powder", "Ergotamine Ampoule", "Fire Hydrant", "Fireworks", "Flail", "Flak Jacket", "Flamethrower", "Flare Gun", "Flash Grenade", "Flexible Body Armor", "Flippers", "Frying Pan", "Grenade", "Guandao", "HEG", "Harpoon", "Heather", "Heckler & Koch SL8", "Hockey Stick", "Hydrochloric Acid", "Ice Pick", "Insulin", "Ithaca 37", "Jackhammer", "Jade Buddha", "Jaguar Plushie", "Kabuki Mask", "Kama", "Katana", "Kevlar Gloves", "Knuckle Dusters", "Kodachi", "Large Suitcase", "Leather Bullwhip", "Lion Plushie", "Liquid Body Armor", "Lorcin 380", "M249 SAW", "Macana", "Mag 7", "Maneki Neko", "Mayan Statue", "Medium Suitcase", "Metal Nunchaku", "Minigun", "Model Space Ship", "Monkey Plushie", "Mountie Hat", "Natural Pearls", "Naval Cutlass", "Nessie Plushie", "Neumune Tablet", "Ninja Claws", "Ninja Star", "Nodding Turtle", "Orchid", "Outer Tactical Vest", "Panda Plushie", "Pangolin Scales", "Paper Weight", "Pele Charm", "Peony", "Proda Sunglasses", "Qsz-92", "Raw Ivory", "Red Fox Plushie", "SIG 552", "SKS Carbine", "Safety Boots", "Safrole Oil", "Sai", "Samurai Sword", "Sensu", "Sextant", "Shark Fin", "Ship in a Bottle", "Small Suitcase", "Smoke Grenade", "Snorkel", "Snowboard", "Soccer Ball", "Spear", "Speedo", "Sports Shades", "Springfield 1911", "Steel Drum", "Stick Grenade", "Stingray Plushie", "Sumo Doll", "Swiss Army Knife", "Tailor's Dummy", "Taser", "Taurus PT92", "Tavor TAR-21", "Tear Gas", "Throwing Knife", "Tiger Bone Powder", "Trench Coat", "Tribulus Omanense", "Trout", "Turtle Shell", "Twin Tiger Hooks", "Type 98 Anti Tank", "Uncut Diamonds", "Vektor CR-21", "WWII Helmet", "Wetsuit", "Whale Meat", "Wolverine Plushie", "Wooden Nunchaku", "Wushu Double Axes", "Yakitori Lantern", "Yucca Plant"];
+      const RACHAT = ["9mm Uzi", "AK-47", "African Violet", "Afro Comb", "Ambergris Lump", "ArmaLite M-15A4", "Axe", "BT MP9", "Banana Orchid", "Bear Gall", "Bearer Bond", "Bikini", "Blowgun", "Bo Staff", "Bottle of Sake", "Bottle of Tequila", "Bushmaster Carbon 15", "Camel Plushie", "Ceibo Flower", "Chain Whip", "Chamois Plushie", "Cherry Blossom", "Chopsticks", "Claymore Mine", "Claymore Sword", "Cobra Derringer", "Coconut Bra", "Combat Boots", "Combat Gloves", "Combat Helmet", "Combat Pants", "Combat Vest", "Compass", "Counterfeit Manga", "Crazy Straw", "Cricket Bat", "Crocus", "Crossbow", "Dahlia", "Dart Board", "Desert Eagle", "Diamond Bladed Knife", "Diving Gloves", "Edelweiss", "Elephant Statue", "Enfield SA-80", "Ephedrine Powder", "Ergotamine Ampoule", "Fire Hydrant", "Fireworks", "Flail", "Flak Jacket", "Flamethrower", "Flare Gun", "Flash Grenade", "Flexible Body Armor", "Flippers", "Frying Pan", "Grenade", "Guandao", "HEG", "Harpoon", "Heather", "Heckler & Koch SL8", "Hockey Stick", "Hydrochloric Acid", "Ice Pick", "Insulin", "Ithaca 37", "Jackhammer", "Jade Buddha", "Jaguar Plushie", "Kabuki Mask", "Kama", "Katana", "Kevlar Gloves", "Knuckle Dusters", "Kodachi", "Large Suitcase", "Leather Bullwhip", "Lion Plushie", "Liquid Body Armor", "Lorcin 380", "M249 SAW", "Macana", "Mag 7", "Maneki Neko", "Mayan Statue", "Medium Suitcase", "Metal Nunchaku", "Minigun", "Model Space Ship", "Monkey Plushie", "Mountie Hat", "Natural Pearls", "Naval Cutlass", "Nessie Plushie", "Neumune Tablet", "Ninja Claws", "Ninja Star", "Nodding Turtle", "Orchid", "Outer Tactical Vest", "Panda Plushie", "Pangolin Scales", "Paper Weight", "Pele Charm", "Peony", "Proda Sunglasses", "Qsz-92", "Raw Ivory", "Red Fox Plushie", "SIG 552", "SKS Carbine", "Safety Boots", "Safrole Oil", "Sai", "Samurai Sword", "Sensu", "Sextant", "Shark Fin", "Ship in a Bottle", "Small Suitcase", "Smoke Grenade", "Snorkel", "Snowboard", "Soccer Ball", "Spear", "Speedo", "Sports Shades", "Springfield 1911", "Steel Drum", "Stick Grenade", "Stingray Plushie", "Sumo Doll", "Swedish Army Knife", "Tailor's Dummy", "Taser", "Taurus PT92", "Tavor TAR-21", "Tear Gas", "Throwing Knife", "Tiger Bone Powder", "Trench Coat", "Tribulus Omanense", "Trout", "Turtle Shell", "Twin Tiger Hooks", "Type 98 Anti Tank", "Uncut Diamonds", "Vektor CR-21", "WWII Helmet", "Wetsuit", "Whale Meat", "Wolverine Plushie", "Wooden Nunchaku", "Wushu Double Axes", "Yakitori Lantern", "Yucca Plant"];
       const sellPrice = RACHAT.indexOf(it.name) !== -1 ? it.sell_price : 0;
       const value = city ? sellPrice
         : cfg.sellTo === "best" ? Math.max(sellPrice > 0 ? sellPrice : 0, players || 0)
@@ -4753,6 +5937,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = plannerCor
 const Plan = (() => {
   "use strict";
 
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
+
   const SHELF_WARN_MS = 4 * 60_000;
 
   const AUTO_REPLAN_MIN_GAP_MS = 5 * 60_000;
@@ -4804,7 +5991,7 @@ const Plan = (() => {
       const id = "search-" + (++searchSeq);
       const timeout = setTimeout(() => {
         w.removeEventListener("message", onMessage);
-        reject(new Error("The search took too long and was abandoned."));
+        reject(new Error(tr("The search took too long and was abandoned.")));
       }, 45_000);
       function onMessage(ev) {
         if (!ev.data || ev.data.id !== id) return;
@@ -4905,7 +6092,7 @@ const Plan = (() => {
               || waited + wait > WAIT_BUDGET_MS) throw err;
           waited += wait;
           const reading = stage;
-          stage = "Waiting for Torn Oracle";
+          stage = tr("Waiting for Torn Oracle");
           Bus.emit("plan:stage", stage);
           await new Promise((r) => setTimeout(r, wait));
           stage = reading;
@@ -4915,7 +6102,11 @@ const Plan = (() => {
     };
 
     for (let n = 0; n < codes.length; n++) {
-      stage = "Reading " + Data.name(codes[n]) + " (" + (n + 1) + " of " + codes.length + ")";
+      stage = tr("Reading {country} ({n} of {total})", {
+        country: Data.name(codes[n]),
+        n: n + 1,
+        total: codes.length,
+      });
       Bus.emit("plan:stage", stage);
 
       let shop;
@@ -4975,13 +6166,12 @@ const Plan = (() => {
     const out = [];
     const miss = gathered.missing || [];
     if (miss.length === 1) {
-      out.push("The " + Data.name(miss[0]) + " shop could not be read. Planned "
-               + "without it.");
+      out.push(tr("The {country} shop could not be read. Planned without it.", { country: Data.name(miss[0]) }));
     } else if (miss.length) {
-      out.push(miss.length + " shops could not be read. Planned without them.");
+      out.push(tr("{n} shops could not be read. Planned without them.", { n: miss.length }));
     }
     if (gathered.someForecastsFailed) {
-      out.push("Some countries could not be forecast. Planned without them.");
+      out.push(tr("Some countries could not be forecast. Planned without them."));
     }
     return out.length ? out.join(" ") : null;
   }
@@ -5019,7 +6209,7 @@ const Plan = (() => {
       const gathered = await gather();
       const { items, seenAt } = gathered;
 
-      stage = "Searching for the best plan";
+      stage = tr("Searching for the best plan");
       Bus.emit("plan:stage", stage);
 
       const cooldown = await drugCooldown();
@@ -5040,17 +6230,17 @@ const Plan = (() => {
 
       if (!legs || !legs.length) {
         lastError = gathered.allForecastsFailed && gathered.forecastError
-          ? gathered.forecastError + " Without forecasts there is nothing to plan."
+          ? tr("{err} Without forecasts there is nothing to plan.", { err: gathered.forecastError })
           : keepEnd
-            ? "No profitable flights found before this plan ends."
-            : "No profitable flights found in the next " + Settings.get("end_hours") + " hours.";
+            ? tr("No profitable flights found before this plan ends.")
+            : tr("No profitable flights found in the next {hours} hours.", { hours: Settings.get("end_hours") });
         if (partial) lastError += " " + partial;
         return finish({ ok: false, message: lastError });
       }
 
       const readAge = seenAt ? Date.now() - Date.parse(seenAt) : 0;
       const stale = readAge > SHELF_WARN_MS
-        ? "Planned on stock up to " + Math.round(readAge / 60_000) + " minutes old."
+        ? tr("Planned on stock up to {mins} minutes old.", { mins: Math.round(readAge / 60_000) })
         : null;
       const note = [partial, stale].filter(Boolean).join(" ") || null;
 
@@ -5181,7 +6371,7 @@ const Page = (() => {
 
   function blockedAgencyOnPage() {
     for (const h of document.querySelectorAll("h1, h2, h3, h4")) {
-      if (/^\s*travel agency\s*$/i.test(h.textContent || "")) return true;
+      if (/^\s*(?:travel agency|旅行社|旅游社)\s*$/i.test(h.textContent || "")) return true;
     }
     return false;
   }
@@ -5234,11 +6424,30 @@ const Page = (() => {
     return li ? (Data.TRAVEL_BY_INDEX[TYPE_OPTION_RE.exec(li.id)[1]] || null) : null;
   }
 
+  const ZH_COUNTRIES = {
+    "墨西哥": "mex",
+    "开曼群岛": "cay",
+    "开曼": "cay",
+    "加拿大": "can",
+    "夏威夷": "haw",
+    "英国": "uni",
+    "阿根廷": "arg",
+    "瑞士": "swi",
+    "日本": "jap",
+    "中国": "chi",
+    "阿联酋": "uae",
+    "南非": "sou",
+  };
+
   function codeFromText(text) {
     if (!text) return null;
-    const lower = text.trim().toLowerCase();
+    const raw = text.trim();
+    const lower = raw.toLowerCase();
     for (const name of Object.keys(Data.CODE_BY_NAME)) {
       if (lower.startsWith(name)) return Data.CODE_BY_NAME[name];
+    }
+    for (const [zh, code] of Object.entries(ZH_COUNTRIES)) {
+      if (raw.startsWith(zh)) return code;
     }
     return null;
   }
@@ -5416,9 +6625,17 @@ const Page = (() => {
     return raw !== null && raw !== "" && isFinite(Number(raw)) ? Number(raw) : null;
   }
 
+  const TRAVEL_BTN_RE = /^(?:travel|旅行|出发|前往|起飞)$/i;
+
+  function isTravelButton(b) {
+    if (!b) return false;
+    if (TRAVEL_BTN_RE.test((b.textContent || "").trim())) return true;
+    return TRAVEL_BTN_RE.test((b.getAttribute("aria-label") || "").trim());
+  }
+
   function travelButton() {
     return [...document.querySelectorAll("#travel-root button")]
-      .find((b) => b.textContent.trim() === "Travel") || null;
+      .find(isTravelButton) || null;
   }
 
   function clearTravelCheck() {
@@ -5447,7 +6664,7 @@ const Page = (() => {
       if (!ev.isTrusted || !ev.target.closest || mode() !== "agency") return;
       if (ev.target.closest('li[role="option"], button[aria-pressed]')) clearTravelCheck();
       const btn = ev.target.closest("#travel-root button");
-      if (!btn || btn.textContent.trim() !== "Travel") return;
+      if (!isTravelButton(btn)) return;
       if (document.querySelector("." + CHECK_CLASS)) {
         ev.preventDefault();
         ev.stopImmediatePropagation();
@@ -5512,8 +6729,16 @@ const Page = (() => {
     return check;
   }
 
+  function storeInventoryItems() {
+    const inv = tornData("inventory");
+    const slots = inv && inv.data && Array.isArray(inv.data.slots) ? inv.data.slots : [];
+    return slots.filter((s) => s && s.item && s.item.name).map((s) => String(s.item.name));
+  }
+
   function travelInventory() {
-    const list = document.querySelector('ul[aria-label^="Inventory"]');
+    const list = document.querySelector(
+      'ul[aria-label^="Inventory"], ul[aria-label^="库存"], ul[aria-label^="行李"], ul[aria-label^="背包"]'
+    );
     if (!list) return null;
     const lis = list.querySelectorAll(":scope > li");
     const m = /(\d+)/.exec(list.getAttribute("aria-label") || "");
@@ -5532,7 +6757,15 @@ const Page = (() => {
       const name = /^(.*) slot \d+$/.exec(b.getAttribute("aria-label"));
       if (name) items.push(name[1]);
     }
-    return { slots: lis.length - special, special, specialType, packed: Number(m[1]), items };
+    const packed = Number(m[1]);
+    const rawItems = items.length < packed ? storeInventoryItems() : null;
+    return {
+      slots: lis.length - special,
+      special,
+      specialType,
+      packed,
+      items: rawItems && rawItems.length >= items.length ? rawItems : items,
+    };
   }
 
   const SILHOUETTES = { 187: "Plushie", 277: "Flower" };
@@ -5549,8 +6782,40 @@ const Page = (() => {
     return null;
   }
 
+  const ZH_TYPES = {
+    "酒类": "Alcohol",
+    "护甲": "Armor",
+    "防具": "Armor",
+    "古物": "Artifact",
+    "文物": "Artifact",
+    "服装": "Clothing",
+    "衣物": "Clothing",
+    "药物": "Drug",
+    "毒品": "Drug",
+    "强化": "Enhancer",
+    "强化物品": "Enhancer",
+    "鲜花": "Flower",
+    "花": "Flower",
+    "材料": "Material",
+    "医疗": "Medical",
+    "药品": "Medical",
+    "其他": "Other",
+    "玩偶": "Plushie",
+    "毛绒玩具": "Plushie",
+    "工具": "Tool",
+    "武器": "Weapon",
+    "主武器": "Weapon",
+    "副武器": "Weapon",
+    "近战武器": "Weapon",
+    "消耗武器": "Weapon",
+    "临时武器": "Weapon",
+  };
+
   function shopRows() {
     const out = [];
+    const shop = tornData("shop");
+    const stockList = shop && shop.data && Array.isArray(shop.data.stock) ? shop.data.stock : [];
+    const byId = new Map(stockList.map((it) => [Number(it.id || it.ID), it]));
     for (const form of document.querySelectorAll('#travel-root form[id^="item-"][id$="-form"]')) {
       const id = Number(/^item-(\d+)-form$/.exec(form.id)?.[1]);
       const row = form.closest("li");
@@ -5559,14 +6824,28 @@ const Page = (() => {
       let stock = null;
       let type = "";
       for (const label of row.querySelectorAll("span")) {
-        const key = label.textContent.trim();
+        const key = label.textContent.trim().toLowerCase();
         const cell = label.parentElement;
         if (!cell) continue;
-        if (key === "stock" && stock === null) stock = Number(cell.textContent.replace(/\D/g, ""));
-        else if (key === "type" && !type) type = cell.textContent.replace(label.textContent, "").trim();
+        if ((key === "stock" || key === "库存" || key === "存货") && stock === null) {
+          stock = Number(cell.textContent.replace(/\D/g, ""));
+        } else if ((key === "type" || key === "类型" || key === "种类") && !type) {
+          type = cell.textContent.replace(label.textContent, "").trim();
+        }
       }
+      const raw = byId.get(id);
+      if (stock === null && raw && isFinite(Number(raw.stock))) stock = Number(raw.stock);
+      if (stock === null) {
+        const cell = row.querySelector('[class*="stock"]');
+        const digits = cell ? cell.textContent.replace(/\D/g, "") : "";
+        if (digits) stock = Number(digits);
+      }
+      const rawType = raw && raw.type ? String(raw.type) : "";
+      type = Data.itemType(rawType) || Data.itemType(type) || ZH_TYPES[type] || rawType || type;
       if (stock === null || !isFinite(stock)) continue;
-      out.push({ id, name: nameEl ? nameEl.textContent.trim() : "", type, stock, price: rowPrice(row) });
+      const name = (raw && raw.name) || (nameEl ? nameEl.textContent.trim() : "");
+      const price = rowPrice(row) || (raw && Number(raw.cost)) || null;
+      out.push({ id, name, type, stock, price });
     }
     return out;
   }
@@ -5721,7 +7000,13 @@ const Style = (() => {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--o-dim);
 }
-#oracle-panel .o-head-acts { display: flex; gap: 4px; flex: 0 0 auto; }
+#oracle-panel .o-head-acts { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+#oracle-panel .o-lang-btn {
+  appearance: none; border: 1px solid var(--o-line); background: transparent;
+  color: var(--o-dim); font: inherit; font-size: 11px; font-weight: 600;
+  padding: 2px 6px; border-radius: 6px; cursor: pointer; line-height: 1.4;
+}
+#oracle-panel .o-lang-btn:hover { color: var(--o-text); background: var(--o-bg-sunk); }
 #oracle-panel .o-caret { width: 14px; height: 14px; fill: currentColor; transition: transform .15s; }
 #oracle-panel.o-collapsed .o-caret { transform: rotate(-90deg); }
 #oracle-panel.o-collapsed .o-body { display: none; }
@@ -6550,7 +7835,7 @@ const Flags = (() => {
 
   function place(code) {
     const c = Data.COUNTRIES[code];
-    return c ? flag(code) + Fmt.esc(c.name) : Fmt.esc(String(code || "").toUpperCase());
+    return c ? flag(code) + Fmt.esc(Data.name(code)) : Fmt.esc(String(code || "").toUpperCase());
   }
 
   return { flag, place };
@@ -6558,6 +7843,10 @@ const Flags = (() => {
 
 const Fmt = (() => {
   "use strict";
+
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
+  const loc = () => (typeof I18n !== "undefined" ? I18n.locale() : []);
 
   function esc(s) {
     const d = document.createElement("div");
@@ -6569,7 +7858,7 @@ const Fmt = (() => {
     if (!ms) return "—";
     const d = new Date(ms);
     if (isNaN(d)) return "—";
-    return d.toLocaleTimeString([], {
+    return d.toLocaleTimeString(loc(), {
       hour: "2-digit", minute: "2-digit",
       hour12: !Settings.get("clock_24h"),
     });
@@ -6580,26 +7869,26 @@ const Fmt = (() => {
     const s = Math.max(0, Math.round(ms / 1000));
     if (s < 600) return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     const m = Math.round(s / 60);
-    if (m < 60) return m + "m";
-    return Math.floor(m / 60) + "h " + (m % 60) + "m";
+    if (m < 60) return tr("{m}m", { m });
+    return tr("{h}h {m}m", { h: Math.floor(m / 60), m: m % 60 });
   }
 
   function ago(ms) {
     const s = Math.round(ms / 1000);
     if (!isFinite(s)) return "";
-    if (s < 10) return "just now";
-    if (s < 90) return s + "s ago";
+    if (s < 10) return tr("just now");
+    if (s < 90) return tr("{s}s ago", { s });
     const m = Math.round(s / 60);
-    if (m < 60) return m + "m ago";
-    return Math.floor(m / 60) + "h " + (m % 60) + "m ago";
+    if (m < 60) return tr("{m}m ago", { m });
+    return tr("{h}h {m}m ago", { h: Math.floor(m / 60), m: m % 60 });
   }
 
   function duration(ms) {
     if (!isFinite(ms)) return "—";
     const m = Math.round(ms / 60_000);
-    if (m < 60) return m + " min";
+    if (m < 60) return tr("{m} min", { m });
     const h = Math.floor(m / 60);
-    return h + "h" + (m % 60 ? " " + (m % 60) + "m" : "");
+    return m % 60 ? tr("{h}h {m}m", { h, m: m % 60 }) : tr("{h}h", { h });
   }
 
   function money(n) {
@@ -6627,16 +7916,17 @@ const Fmt = (() => {
   }
 
   function plural(n, one, many) {
+    if (typeof I18n !== "undefined") return I18n.plural(n, one, many);
     return n + " " + (n === 1 ? one : (many || one + "s"));
   }
 
   function board(departAt) {
     const ms = departAt - Date.now();
     const at = `<span class="o-sub">${esc(clock(departAt))}</span>`;
-    if (ms <= 60_000 && ms > -10 * 60_000) return '<span class="go">now</span>' + at;
-    if (ms <= 0) return '<span class="muted">gone</span>' + at;
+    if (ms <= 60_000 && ms > -10 * 60_000) return `<span class="go">${esc(tr("now"))}</span>` + at;
+    if (ms <= 0) return `<span class="muted">${esc(tr("gone"))}</span>` + at;
     return `<span class="clock">${esc(clock(departAt))}</span>`
-         + `<span class="o-sub" data-live="in" data-to="${departAt}">in ${esc(countdown(ms))}</span>`;
+         + `<span class="o-sub" data-live="in" data-to="${departAt}">${esc(tr("in {time}", { time: countdown(ms) }))}</span>`;
   }
 
   const STALE_SHELF_MS = 4 * 60_000;
@@ -6648,31 +7938,31 @@ const Fmt = (() => {
   function restock(at, qty, seenAt, until) {
     if (!at) {
       return qty > 0
-        ? '<span class="muted">in stock</span>'
-        : '<span class="muted" title="No recorded restock yet.">not seen yet</span>';
+        ? `<span class="muted">${esc(tr("in stock"))}</span>`
+        : `<span class="muted" title="${esc(tr("No recorded restock yet."))}">${esc(tr("not seen yet"))}</span>`;
     }
     const ms = at - Date.now();
     const range = until && until > at ? esc(clock(at)) + "–" + esc(clock(until)) : esc(clock(at));
     if (ms <= 0 && until && until > Date.now() && !stale(seenAt)) {
       return `<span class="clock">${range}</span>`
-           + `<span class="o-sub${qty > 0 ? "" : " warn"}">${qty > 0 ? "in stock" : "due now"}</span>`;
+           + `<span class="o-sub${qty > 0 ? "" : " warn"}">${esc(qty > 0 ? tr("in stock") : tr("due now"))}</span>`;
     }
     if (ms <= 0) {
       if (stale(seenAt)) {
-        return `<span class="muted" title="Estimated restock passed. Recent shelf data unavailable.">${esc(clock(at))}</span>`
-             + '<span class="o-sub">was due</span>';
+        return `<span class="muted" title="${esc(tr("Estimated restock passed. Recent shelf data unavailable."))}">${esc(clock(at))}</span>`
+             + `<span class="o-sub">${esc(tr("was due"))}</span>`;
       }
       return qty > 0
         ? `<span class="muted">${esc(clock(at))}</span>`
-          + '<span class="o-sub">estimate expired</span>'
-        : '<span class="warn">due now</span>'
+          + `<span class="o-sub">${esc(tr("estimate expired"))}</span>`
+        : `<span class="warn">${esc(tr("due now"))}</span>`
           + `<span class="o-sub">${esc(clock(at))}</span>`;
     }
     return `<span class="clock">${range}</span>`
          + `<span class="o-sub" data-live="in" data-to="${at}"`
          + `${until && until > at ? ` data-until="${until}"` : ""}`
-         + `${qty > 0 ? ' data-stocked="1"' : ''}`
-         + `${seenAt ? ` data-seen="${seenAt}"` : ""}>in ${esc(countdown(ms))}</span>`;
+         + `${qty > 0 ? ' data-stocked="1"' : ""}`
+         + `${seenAt ? ` data-seen="${seenAt}"` : ""}>${esc(tr("in {time}", { time: countdown(ms) }))}</span>`;
   }
 
   function tickLive(el) {
@@ -6684,10 +7974,10 @@ const Fmt = (() => {
     for (const node of el.querySelectorAll('[data-live="in"]')) {
       const to = Number(node.dataset.to);
       if (!to) continue;
-      if (to > now) node.textContent = "in " + countdown(to - now);
-      else if (stale(Number(node.dataset.seen))) node.textContent = "was due";
-      else if (Number(node.dataset.until) > now) node.textContent = node.dataset.stocked ? "in stock" : "due now";
-      else node.textContent = node.dataset.stocked ? "estimate expired" : "due now";
+      if (to > now) node.textContent = tr("in {time}", { time: countdown(to - now) });
+      else if (stale(Number(node.dataset.seen))) node.textContent = tr("was due");
+      else if (Number(node.dataset.until) > now) node.textContent = node.dataset.stocked ? tr("in stock") : tr("due now");
+      else node.textContent = node.dataset.stocked ? tr("estimate expired") : tr("due now");
     }
   }
 
@@ -6697,14 +7987,16 @@ const Fmt = (() => {
 
   function bestLanding(reason) {
     return `<span class="clock">${esc(clock(Date.parse(reason.best_at)))}</span>`
-      + `<span class="o-sub">${esc(hitPct(reason.best_hit))}% confidence · `
-      + `<span class="warn">below target</span></span>`;
+      + `<span class="o-sub">${esc(tr("{pct}% confidence", { pct: hitPct(reason.best_hit) }))} · `
+      + `<span class="warn">${esc(tr("below target"))}</span></span>`;
   }
 
   const DISCORD_URL = "https://discord.gg/uCkYscEJzr";
   const discord = () =>
     `<a class="o-out" href="${DISCORD_URL}" target="_blank" rel="noopener">Discord</a>`;
-  const linkDiscord = (html) => html.replace(/\bon Discord\b/, "on " + discord());
+  const linkDiscord = (html) => html
+    .replace(/\bon Discord\b/, "on " + discord())
+    .replace(/在 Discord/g, "在 " + discord());
 
   function parseMoney(text) {
     const m = String(text).replace(/[\s,$]/g, "").match(/^(\d+(?:\.\d+)?)([kmb])?$/i);
@@ -6734,6 +8026,9 @@ const Fmt = (() => {
 
 const Tracking = (() => {
   "use strict";
+
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
 
   const TIMES_KEY = "tracking_times";
   const CHECKED_KEY = "tracking_checked";
@@ -6862,9 +8157,9 @@ const Tracking = (() => {
     for (const t of due) remember(t.key, { rang: t.at });
     for (const t of due) {
       if (now - t.at > RING_LATE_MS) continue;
-      const text = "Time to leave for " + t.name + " in " + Data.name(t.code) + ".";
+      const text = tr("Time to leave for {name} in {country}.", { name: t.name, country: Data.name(t.code) });
       Assist.beep();
-      Env.toast("Time to leave", text, () => {
+      Env.toast(tr("Time to leave"), text, () => {
         try { window.focus(); } catch {}
         Page.goTo(t.code);
       });
@@ -6885,6 +8180,9 @@ const Tracking = (() => {
 
 const Panel = (() => {
   "use strict";
+
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
 
   const CARET = '<svg class="o-caret" viewBox="0 0 256 256" aria-hidden="true">'
     + '<path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z"/></svg>';
@@ -6912,22 +8210,18 @@ const Panel = (() => {
         <span class="o-head-line"></span>
         <span class="o-head-acts">
           <button type="button" class="o-news-pill" data-act="news" hidden></button>
-          <button type="button" class="o-icon" data-act="refresh"
-                  title="Refresh data">${ICON_REFRESH}</button>
+          <button type="button" class="o-lang-btn" data-act="lang"></button>
+          <button type="button" class="o-icon" data-act="refresh">${ICON_REFRESH}</button>
         </span>
         ${CARET}
       </div>
       <div class="o-body">
-        <div class="o-update" hidden>Your Torn Oracle script is out of date. <a
-          href="https://greasyfork.org/en/scripts/590310-torn-oracle-travel"
-          target="_blank" rel="noopener">Update it from Greasyfork</a>.</div>
+        <div class="o-update" hidden></div>
         <button type="button" class="o-news" data-act="news" hidden></button>
         <div class="o-tabs" role="tablist"></div>
         <div class="o-panes"></div>
         <div class="o-foot">
-          <div class="o-support">Torn Oracle: Travel is free to use. If you find it helpful,
-            you can send a donation to <a href="https://www.torn.com/profiles.php?XID=3762157"
-            target="_blank" rel="noopener">Ruinbringer [3762157]</a>.</div>
+          <div class="o-support"></div>
         </div>
       </div>`;
 
@@ -6949,6 +8243,10 @@ const Panel = (() => {
       Tracker.poke();
       fetchData(true);
       renderCurrent();
+    });
+    root.querySelector('[data-act="lang"]').addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      Settings.set("lang", Settings.get("lang") === "zh" ? "en" : "zh");
     });
 
     for (const btn of root.querySelectorAll('[data-act="news"]')) {
@@ -6978,12 +8276,47 @@ const Panel = (() => {
     }
 
     wireTips(root);
+    relabel();
     if (Oracle.updateDue()) showUpdate();
     paintNews();
     applyCollapsed(Settings.get("collapsed"));
     applyTheme();
     show(Settings.get("tab") || views[0].id);
     return root;
+  }
+
+  function relabel() {
+    if (!root) return;
+    const zh = typeof I18n !== "undefined" && I18n.isZh();
+    const langBtn = root.querySelector('[data-act="lang"]');
+    if (langBtn) {
+      langBtn.textContent = zh ? "EN" : "中文";
+      langBtn.dataset.tip = zh ? "Switch to English" : "切换为简体中文";
+      langBtn.setAttribute("aria-label", langBtn.dataset.tip);
+    }
+    const refBtn = root.querySelector('[data-act="refresh"]');
+    if (refBtn) {
+      refBtn.dataset.tip = tr("Refresh data");
+      refBtn.setAttribute("aria-label", refBtn.dataset.tip);
+    }
+    const upd = root.querySelector(".o-update");
+    if (upd) {
+      const link = '<a href="https://greasyfork.org/en/scripts/590310-torn-oracle-travel"'
+        + ' target="_blank" rel="noopener">' + Fmt.esc(tr("Update it from Greasyfork")) + "</a>";
+      upd.innerHTML = tr("Your Torn Oracle script is out of date. {link}.", { link });
+    }
+    const sup = root.querySelector(".o-support");
+    if (sup) {
+      const link = '<a href="https://www.torn.com/profiles.php?XID=3762157"'
+        + ' target="_blank" rel="noopener">Ruinbringer [3762157]</a>';
+      sup.innerHTML = tr("Torn Oracle: Travel is free to use. If you find it helpful, "
+        + "you can send a donation to {link}.", { link });
+    }
+    for (const view of views) {
+      const tab = tabsEl && tabsEl.querySelector('.o-tab[data-view="' + view.id + '"] .o-tab-label');
+      if (tab) tab.textContent = tr(view.label);
+    }
+    paintNews();
   }
 
   function paintNews() {
@@ -6993,9 +8326,10 @@ const Panel = (() => {
     const banner = root.querySelector(".o-news");
     pill.hidden = banner.hidden = unread.length === 0;
     if (!unread.length) return;
-    pill.textContent = unread.length + " new";
-    banner.textContent = "New: " + unread[0].title
-      + (unread.length > 1 ? " (+" + (unread.length - 1) + " more)" : "");
+    pill.textContent = tr("{n} new", { n: unread.length });
+    banner.textContent = unread.length > 1
+      ? tr("New: {title} (+{n} more)", { title: unread[0].title, n: unread.length - 1 })
+      : tr("New: {title}", { title: unread[0].title });
   }
 
   function showUpdate() {
@@ -7091,7 +8425,7 @@ const Panel = (() => {
     const f = flashes[id];
     slot.innerHTML = f ? `<div class="o-flash${f.tone ? " is-" + f.tone : ""}" role="status">
         <span>${Fmt.esc(f.text)}</span>
-        <button type="button" class="o-icon" data-flash-close aria-label="Dismiss">&times;</button>
+        <button type="button" class="o-icon" data-flash-close aria-label="${Fmt.esc(tr("Dismiss"))}">&times;</button>
       </div>` : "";
     const close = slot.querySelector("[data-flash-close]");
     if (close) close.addEventListener("click", () => flash(null, null, id));
@@ -7187,30 +8521,31 @@ const Panel = (() => {
     const now = Date.now();
     const s = Trip.get();
 
-    if (!Torn.haveKey()) return { dot: "warn", text: "Add your Torn API key to start." };
+    if (!Torn.haveKey()) return { dot: "warn", text: tr("Add your Torn API key to start.") };
     if (!Oracle.haveToken()) {
-      return { dot: "warn", text: "Activate Torn Oracle account to view shops." };
+      return { dot: "warn", text: tr("Activate Torn Oracle account to view shops.") };
     }
 
     const health = Torn.health();
-    if (health.state === "invalid") return { dot: "bad", text: "Torn API key invalid. Update in Settings." };
-    if (health.state === "capped") return { dot: "bad", text: "Torn daily API limit reached. Travel status resumes tomorrow." };
-    if (health.state === "paused") return { dot: "bad", text: "Torn API key paused." };
+    if (health.state === "invalid") return { dot: "bad", text: tr("Torn API key invalid. Update in Settings.") };
+    if (health.state === "capped") {
+      return { dot: "bad", text: tr("Torn daily API limit reached. Travel status resumes tomorrow.") };
+    }
+    if (health.state === "paused") return { dot: "bad", text: tr("Torn API key paused.") };
 
     const pos = Trip.position(now);
     if (!pos.known) {
       if (pos.why === "stale") {
-        return { dot: "warn",
-                 text: "Travel status stale. Last read " + Fmt.ago(pos.for) + "." };
+        return { dot: "warn", text: tr("Travel status stale. Last read {ago}.", { ago: Fmt.ago(pos.for) }) };
       }
-      return { dot: "warn", text: "Reading position from Torn…" };
+      return { dot: "warn", text: tr("Reading position from Torn…") };
     }
 
     const where = describeWhere(pos, s);
-    if (!s.active) return { dot: "live", text: where + " · no plan running" };
+    if (!s.active) return { dot: "live", text: tr("{where} · no plan running", { where }) };
 
     const i = Trip.currentIndex();
-    if (i < 0) return { dot: "live", text: where + " · plan complete" };
+    if (i < 0) return { dot: "live", text: tr("{where} · plan complete", { where }) };
 
     const leg = s.legs[i];
     const rt = s.runtime[i];
@@ -7218,41 +8553,54 @@ const Panel = (() => {
     if (rt.status === "pending") {
       const late = Trip.lateness(now);
       if (late) {
-        return { dot: "warn",
-                 text: where + " · " + Fmt.duration(late.by) + " past departure" };
+        return { dot: "warn", text: tr("{where} · {dur} past departure", { where, dur: Fmt.duration(late.by) }) };
       }
       const due = leg.depart - now;
       if (due <= 60_000) {
-        return { dot: "live", text: "Board now for " + Data.name(leg.country) };
+        return { dot: "live", text: tr("Board now for {country}", { country: Data.name(leg.country) }) };
       }
-      return { dot: "live",
-               text: where + " · board for " + Data.name(leg.country) + " in " + Fmt.countdown(due) };
+      return {
+        dot: "live",
+        text: tr("{where} · board for {country} in {time}", {
+          where, country: Data.name(leg.country), time: Fmt.countdown(due),
+        }),
+      };
     }
     if (rt.status === "enroute") {
       const eta = rt.arrivalAt;
-      return { dot: "live",
-               text: "Flying to " + Data.name(Trip.legCountry(i))
-                     + (eta ? " · lands in " + Fmt.countdown(eta - now) : "") };
+      return {
+        dot: "live",
+        text: eta
+          ? tr("Flying to {country} · lands in {time}", {
+            country: Data.name(Trip.legCountry(i)), time: Fmt.countdown(eta - now),
+          })
+          : tr("Flying to {country}", { country: Data.name(Trip.legCountry(i)) }),
+      };
     }
     if (rt.status === "abroad") {
-      if (rt.ambiguous) return { dot: "warn", text: "Confirm purchase details." };
-      if (Trip.unitsBought(rt)) return { dot: "live", text: "Purchase recorded. Fly home." };
-      if (rt.flewTo) return { dot: "warn", text: "In " + Data.name(rt.flewTo) + " · off plan" };
-      return { dot: "live", text: "Buy " + leg.units + "x " + leg.item_name };
+      if (rt.ambiguous) return { dot: "warn", text: tr("Confirm purchase details.") };
+      if (Trip.unitsBought(rt)) return { dot: "live", text: tr("Purchase recorded. Fly home.") };
+      if (rt.flewTo) return { dot: "warn", text: tr("In {country} · off plan", { country: Data.name(rt.flewTo) }) };
+      return { dot: "live", text: tr("Buy {units}x {item}", { units: leg.units, item: leg.item_name }) };
     }
     if (rt.status === "returning") {
       const eta = rt.arrivalAt;
-      return { dot: "live", text: "Flying home" + (eta ? " · " + Fmt.countdown(eta - now) : "") };
+      return {
+        dot: "live",
+        text: eta ? tr("Flying home · {time}", { time: Fmt.countdown(eta - now) }) : tr("Flying home"),
+      };
     }
     return { dot: "live", text: where };
   }
 
   function describeWhere(pos, s) {
-    if (pos.phase === "home") return "In Torn";
-    if (pos.phase === "abroad") return "In " + (s.country ? Data.name(s.country) : "a foreign shop");
-    if (pos.phase === "outbound") return "In the air";
-    if (pos.phase === "inbound") return "Flying home";
-    return "Position unknown";
+    if (pos.phase === "home") return tr("In Torn");
+    if (pos.phase === "abroad") {
+      return tr("In {country}", { country: s.country ? Data.name(s.country) : tr("a foreign shop") });
+    }
+    if (pos.phase === "outbound") return tr("In the air");
+    if (pos.phase === "inbound") return tr("Flying home");
+    return tr("Position unknown");
   }
 
   function paintHead() {
@@ -7295,7 +8643,7 @@ const Panel = (() => {
   function element() { return root; }
 
   return {
-    register, build, show, refresh, badges, paintHead, startClock,
+    register, build, relabel, show, refresh, badges, paintHead, startClock,
     applyTheme, applyCollapsed, element, paneFor, fetchData, flash, tips: wireTips,
     headline, showUpdate, paintNews,
   };
@@ -7304,22 +8652,29 @@ const Panel = (() => {
 const Gate = (() => {
   "use strict";
 
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
+
   function account(what, alsoDiscord) {
     const discord = alsoDiscord
-      ? `<p>These arrive on ${Fmt.discord()}. <b>/register</b> there with your Torn key sets up both.</p>`
+      ? `<p>${tr("These arrive on {discord}. {cmd} there with your Torn key sets up both.", {
+        discord: Fmt.discord(), cmd: "<b>/register</b>",
+      })}</p>`
       : "";
     return `<div class="o-empty">
-      <p><b>Sign in to ${Fmt.esc(what)}.</b></p>
-      <p>A free Torn Oracle account is needed. Create one in Settings with your Torn key.</p>
+      <p><b>${Fmt.esc(tr("Sign in to {what}.", { what }))}</b></p>
+      <p>${Fmt.esc(tr("A free Torn Oracle account is needed. Create one in Settings with your Torn key."))}</p>
       ${discord}
-      <button type="button" class="o-btn is-primary" data-gate="settings">Open Settings</button>
+      <button type="button" class="o-btn is-primary" data-gate="settings">${Fmt.esc(tr("Open Settings"))}</button>
     </div>`;
   }
 
   function discord(what) {
     return `<div class="o-empty">
-      <p><b>${Fmt.esc(what)} arrive on Discord.</b></p>
-      <p>Link your account first: run <b>/register</b> on ${Fmt.discord()} with the same Torn key.</p>
+      <p><b>${Fmt.esc(tr("{what} arrive on Discord.", { what }))}</b></p>
+      <p>${tr("Link your account first: run {cmd} on {discord} with the same Torn key.", {
+        cmd: "<b>/register</b>", discord: Fmt.discord(),
+      })}</p>
     </div>`;
   }
 
@@ -7333,6 +8688,9 @@ const Gate = (() => {
 
 const PriceUI = (() => {
   "use strict";
+
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
 
   const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 
@@ -7359,18 +8717,18 @@ const PriceUI = (() => {
     const hit = Prices.lookup(id);
     if (!hit) return "";
     return hit.from === "hand"
-      ? '<i class="o-src is-hand" title="Your price">' + PEN + "</i>"
-      : `<i class="o-src" title="${Fmt.esc(Prices.label(hit.from))} price">${Fmt.esc(Prices.short(hit.from))}</i>`;
+      ? `<i class="o-src is-hand" title="${Fmt.esc(tr("Your price"))}">` + PEN + "</i>"
+      : `<i class="o-src" title="${Fmt.esc(tr("{label} price", { label: Prices.label(hit.from) }))}">${Fmt.esc(Prices.short(hit.from))}</i>`;
   }
 
   function hit(view, id, name, marketValue, inner) {
     if (!editable()) return inner;
     const found = Prices.lookup(id);
     const sell = found ? found.price : marketPrice(id, marketValue);
-    const from = !found ? marketText().toLowerCase() : found.from === "hand" ? "your price"
+    const from = !found ? marketText().toLowerCase() : found.from === "hand" ? tr("your price")
       : Prices.label(found.from);
-    const title = sell ? "Sells for " + Fmt.price(sell) + ", " + from + ". Tap to change."
-      : "Tap to set your price.";
+    const title = sell ? tr("Sells for {price}, {from}. Tap to change.", { price: Fmt.price(sell), from })
+      : tr("Tap to set your price.");
     const done = saved && saved.view === view && saved.id === id ? " is-saved" : "";
     return `<button type="button" class="o-price${done}" data-price-id="${id}" data-price-view="${view}"
       data-price-name="${Fmt.esc(name)}" data-price-mv="${marketValue > 0 ? marketValue : ""}"
@@ -7389,19 +8747,20 @@ const PriceUI = (() => {
     const hints = [
       listed && listed !== now ? fill(src.label, listed) : "",
       market && market !== now ? fill(marketText(), market) : "",
-      src.needsKey ? `<button type="button" class="o-link" data-pedit-act="lists">Add your ${Fmt.esc(src.label)} key</button>`
-        : src.source ? "" : '<button type="button" class="o-link" data-pedit-act="lists">Link a price list</button>',
+      src.needsKey
+        ? `<button type="button" class="o-link" data-pedit-act="lists">${Fmt.esc(tr("Add your {label} key", { label: src.label }))}</button>`
+        : src.source ? "" : `<button type="button" class="o-link" data-pedit-act="lists">${Fmt.esc(tr("Link a price list"))}</button>`,
     ].filter(Boolean).join('<span class="o-pedit-dot">·</span>');
     return `<div class="o-pedit" data-pedit="${id}" data-pedit-view="${view}"
         data-pedit-name="${Fmt.esc(name)}">
-      <span class="o-pedit-q">Sell <b>${Fmt.esc(name)}</b> for</span>
+      <span class="o-pedit-q">${tr("Sell {name} for", { name: `<b>${Fmt.esc(name)}</b>` })}</span>
       <span class="o-pedit-ctl">
         <span class="o-unit">$<input type="text" inputmode="numeric" enterkeyhint="done" class="o-money" data-pedit-input
           value="${now ? Fmt.esc(now.toLocaleString("en-US")) : ""}" placeholder="830k"
-          aria-label="Your price for ${Fmt.esc(name)}"></span>
-        <button type="button" class="o-btn is-primary" data-pedit-act="save">Save</button>
-        ${own !== null ? '<button type="button" class="o-btn" data-pedit-act="reset">Reset</button>' : ""}
-        <button type="button" class="o-icon" data-pedit-act="close" aria-label="Close">&times;</button>
+          aria-label="${Fmt.esc(tr("Your price for {name}", { name }))}"></span>
+        <button type="button" class="o-btn is-primary" data-pedit-act="save">${Fmt.esc(tr("Save"))}</button>
+        ${own !== null ? `<button type="button" class="o-btn" data-pedit-act="reset">${Fmt.esc(tr("Reset"))}</button>` : ""}
+        <button type="button" class="o-icon" data-pedit-act="close" aria-label="${Fmt.esc(tr("Close"))}">&times;</button>
       </span>
       <span class="o-pedit-err" role="alert" hidden></span>
       ${hints ? `<span class="o-pedit-hint">${hints}</span>` : ""}
@@ -7447,9 +8806,9 @@ const PriceUI = (() => {
   function save(box) {
     const id = Number(box.dataset.pedit);
     const value = Fmt.parseMoney(box.querySelector("[data-pedit-input]").value);
-    if (!(value > 0)) { problem(box, "Enter a price, like 830k."); return; }
+    if (!(value > 0)) { problem(box, tr("Enter a price, like 830k.")); return; }
     if (!commit(box, value === Prices.listed(id) ? 0 : value)) {
-      problem(box, "That is as many prices as you can set by hand. Reset some in Settings.");
+      problem(box, tr("That is as many prices as you can set by hand. Reset some in Settings."));
     }
   }
 
@@ -7510,55 +8869,58 @@ const PriceUI = (() => {
     const busy = Prices.state().busy;
     return `<div class="o-row is-stack" data-row="own_prices">
       <span class="o-row-text">
-        <span class="o-row-label">Link ${Fmt.esc(Prices.label(src))}</span>
-        <span class="o-row-help o-keep">${te
-          ? "Your key is on your TornExchange profile page. It stays in this browser and is sent only to TornExchange."
-          : "TornW3B price lists are public, so no key is needed."}
-          Leave the trader empty to read your own list.</span>
+        <span class="o-row-label">${Fmt.esc(tr("Link {label}", { label: Prices.label(src) }))}</span>
+        <span class="o-row-help o-keep">${Fmt.esc(te
+          ? tr("Your key is on your TornExchange profile page. It stays in this browser and is sent only to TornExchange.")
+          : tr("TornW3B price lists are public, so no key is needed."))}
+          ${Fmt.esc(tr("Leave the trader empty to read your own list."))}</span>
       </span>
       ${te ? `<input type="password" data-plink="key" value="${Fmt.esc(draft.key)}"
-        placeholder="TornExchange API key" autocomplete="off" spellcheck="false"
-        aria-label="TornExchange API key">` : ""}
+        placeholder="${Fmt.esc(tr("TornExchange API key"))}" autocomplete="off" spellcheck="false"
+        aria-label="${Fmt.esc(tr("TornExchange API key"))}">` : ""}
       <input type="text" data-plink="who" value="${Fmt.esc(draft.who)}" spellcheck="false" maxlength="64"
-        placeholder="${te ? "Trader name or ID (empty for you)" : "Trader's Torn ID (empty for you)"}"
-        aria-label="Trader">
+        placeholder="${Fmt.esc(te ? tr("Trader name or ID (empty for you)") : tr("Trader's Torn ID (empty for you)"))}"
+        aria-label="${Fmt.esc(tr("Trader"))}">
       ${linkError ? `<span class="o-row-help o-keep" data-plink-error role="alert"><span class="warn">${
         Fmt.esc(linkError)}</span></span>` : ""}
       <span class="o-acts" style="margin:0">
         <button type="button" class="o-btn is-primary${busy ? " is-busy" : ""}" data-plink-act="go"
-          ${busy ? "disabled" : ""}>${busy ? '<span class="o-spin" aria-hidden="true"></span>Reading' : "Link"}</button>
-        <button type="button" class="o-btn" data-plink-act="cancel">Cancel</button>
+          ${busy ? "disabled" : ""}>${busy
+            ? '<span class="o-spin" aria-hidden="true"></span>' + Fmt.esc(tr("Reading"))
+            : Fmt.esc(tr("Link"))}</button>
+        <button type="button" class="o-btn" data-plink-act="cancel">${Fmt.esc(tr("Cancel"))}</button>
       </span>
     </div>`;
   }
 
   function linkedRow(s) {
     if (s.needsKey) {
-      return line(`${dot("warn")} ${Fmt.esc(s.label)} prices`,
-        "Linked on another device. Add your TornExchange key to read the list here.",
-        `<button type="button" class="o-btn" data-plink-src="te">Add key</button>
-         <button type="button" class="o-link" data-plink-act="unlink">Unlink</button>`, "is-wrap");
+      return line(`${dot("warn")} ${Fmt.esc(tr("{label} prices", { label: s.label }))}`,
+        Fmt.esc(tr("Linked on another device. Add your TornExchange key to read the list here.")),
+        `<button type="button" class="o-btn" data-plink-src="te">${Fmt.esc(tr("Add key"))}</button>
+         <button type="button" class="o-link" data-plink-act="unlink">${Fmt.esc(tr("Unlink"))}</button>`, "is-wrap");
     }
-    const help = s.busy ? "Reading the price list…"
+    const help = s.busy ? Fmt.esc(tr("Reading the price list…"))
       : s.error ? `<span class="warn">${Fmt.esc(s.error)}</span>`
-        : Fmt.esc(Fmt.plural(s.count, "price") + (s.at ? " · read " + Fmt.ago(Date.now() - s.at) : "")
-          + (s.trader ? " · " + s.traderName + "'s list" : ""));
-    return line(`${dot(s.error ? "warn" : "go")} ${Fmt.esc(s.label)} prices`, help,
-      `<button type="button" class="o-link" data-plink-act="refresh" ${s.busy ? "disabled" : ""}>Refresh</button>
-       <button type="button" class="o-link" data-plink-act="unlink">Unlink</button>`);
+        : Fmt.esc(Fmt.plural(s.count, "price")
+          + (s.at ? " · " + tr("read {ago}", { ago: Fmt.ago(Date.now() - s.at) }) : "")
+          + (s.trader ? " · " + tr("{name}'s list", { name: s.traderName }) : ""));
+    return line(`${dot(s.error ? "warn" : "go")} ${Fmt.esc(tr("{label} prices", { label: s.label }))}`, help,
+      `<button type="button" class="o-link" data-plink-act="refresh" ${s.busy ? "disabled" : ""}>${Fmt.esc(tr("Refresh"))}</button>
+       <button type="button" class="o-link" data-plink-act="unlink">${Fmt.esc(tr("Unlink"))}</button>`);
   }
 
   function ownRows() {
     const list = Prices.ownList();
     if (!list.length) return "";
     const head = `<button type="button" class="o-row o-disclose" data-pown="toggle" aria-expanded="${ownOpen}">
-      <span class="o-row-text"><span class="o-row-label">${dot()} ${Fmt.esc(Fmt.plural(list.length, "price"))}
-        set by hand</span></span></button>`;
+      <span class="o-row-text"><span class="o-row-label">${dot()} ${
+        Fmt.esc(tr("{count} set by hand", { count: Fmt.plural(list.length, "price") }))}</span></span></button>`;
     if (!ownOpen) return head;
     return head + `<div class="o-subrows">${list.map((e) => line(Fmt.esc(e.name), Fmt.esc(Fmt.price(e.price)),
-      `<button type="button" class="o-link" data-pown-reset="${e.id}">Reset</button>`, "", false)).join("")}
+      `<button type="button" class="o-link" data-pown-reset="${e.id}">${Fmt.esc(tr("Reset"))}</button>`, "", false)).join("")}
       <div class="o-acts" style="margin-bottom:6px">
-        <button type="button" class="o-btn" data-pown="reset-all">Reset all</button>
+        <button type="button" class="o-btn" data-pown="reset-all">${Fmt.esc(tr("Reset all"))}</button>
       </div></div>`;
   }
 
@@ -7567,8 +8929,8 @@ const PriceUI = (() => {
     const s = Prices.state();
     const top = linking ? linkForm(linking)
       : s.source ? linkedRow(s)
-        : line("Your sell prices",
-          "Read prices from a TornExchange or TornW3B price list, yours or the trader you sell to. Tap a margin on the Shops tab to set one item.",
+        : line(Fmt.esc(tr("Your sell prices")),
+          Fmt.esc(tr("Read prices from a TornExchange or TornW3B price list, yours or the trader you sell to. Tap a margin on the Shops tab to set one item.")),
           Object.entries(Prices.SOURCES).map(([src, x]) =>
             `<button type="button" class="o-btn" data-plink-src="${src}">${Fmt.esc(x.label)}</button>`).join(""),
           "is-wrap");
@@ -7590,8 +8952,8 @@ const PriceUI = (() => {
   async function refreshNow() {
     const held = await Prices.refresh(true);
     const label = Prices.state().label;
-    if (held === "recent") Panel.flash("The " + label + " list was read under a minute ago.", "", "settings");
-    else if (held === "wait") Panel.flash(label + " asked to wait. Try again later.", "warn", "settings");
+    if (held === "recent") Panel.flash(tr("The {label} list was read under a minute ago.", { label }), "", "settings");
+    else if (held === "wait") Panel.flash(tr("{label} asked to wait. Try again later.", { label }), "warn", "settings");
   }
 
   function wireSettings(el) {
@@ -7622,8 +8984,10 @@ const PriceUI = (() => {
         else if (act === "refresh") refreshNow();
         else if (act === "unlink") {
           const s = Prices.state();
-          if (!window.confirm("Unlink " + s.label + " on all your devices?" + (s.source === "te"
-            ? " Your TornExchange key is removed from this browser." : ""))) return;
+          const msg = s.source === "te"
+            ? tr("Unlink {label} on all your devices? Your TornExchange key is removed from this browser.", { label: s.label })
+            : tr("Unlink {label} on all your devices?", { label: s.label });
+          if (!window.confirm(msg)) return;
           Prices.unlink();
         }
       });
@@ -7632,7 +8996,7 @@ const PriceUI = (() => {
       btn.addEventListener("click", () => {
         if (btn.dataset.pown === "toggle") { ownOpen = !ownOpen; Panel.refresh("settings"); return; }
         const n = Prices.ownList().length;
-        if (!window.confirm("Reset " + Fmt.plural(n, "price") + " set by hand?")) return;
+        if (!window.confirm(tr("Reset {count} set by hand?", { count: Fmt.plural(n, "price") }))) return;
         Prices.clearOwn();
       });
     }
@@ -7650,6 +9014,9 @@ const PriceUI = (() => {
 
 const ViewPlan = (() => {
   "use strict";
+
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
 
   const HOURS = [1, 2, 3, 4, 6, 8, 10, 12, 16];
 
@@ -7749,17 +9116,20 @@ const ViewPlan = (() => {
 
     if (!pos.known) {
       const why = pos.why === "stale"
-        ? "Last read " + Fmt.ago(pos.for) + "."
-        : "Reading your position.";
-      return `<div class="o-where is-stale"><b>Position unknown</b><span>${Fmt.esc(why)}</span></div>`;
+        ? tr("Last read {ago}.", { ago: Fmt.ago(pos.for) })
+        : tr("Reading your position.");
+      return `<div class="o-where is-stale"><b>${Fmt.esc(tr("Position unknown"))}</b>`
+        + `<span>${Fmt.esc(why)}</span></div>`;
     }
 
     let where;
-    if (pos.phase === "home") where = "In <b>Torn</b>";
-    else if (pos.phase === "abroad") where = "In <b>"
-      + Fmt.esc(s.country ? Data.name(s.country) : "a foreign country") + "</b>";
-    else if (pos.phase === "outbound") where = "<b>In the air</b>";
-    else where = "<b>Flying home</b>";
+    if (pos.phase === "home") where = tr("In Torn").replace("Torn", "<b>Torn</b>");
+    else if (pos.phase === "abroad") {
+      where = tr("In {place}", {
+        place: "<b>" + Fmt.esc(s.country ? Data.name(s.country) : tr("a foreign country")) + "</b>",
+      });
+    } else if (pos.phase === "outbound") where = `<b>${Fmt.esc(tr("In the air"))}</b>`;
+    else where = `<b>${Fmt.esc(tr("Flying home"))}</b>`;
 
     return `<div class="o-where">
       <span>${where}</span>
@@ -7775,10 +9145,11 @@ const ViewPlan = (() => {
       if (s.active && i < 0) {
         const v = Trip.value();
         const owed = v.unresolved
-          ? " " + Fmt.plural(v.unresolved, "run") + " still to record."
+          ? " " + tr("{runs} still to record.", { runs: Fmt.plural(v.unresolved, "run") })
           : "";
-        return card("", "", "Plan complete", Fmt.plural(v.flown, "run") + " for "
-                    + Fmt.money(v.realised) + "." + owed, "", null);
+        return card("", "", tr("Plan complete"),
+          tr("{runs} for {profit}.", { runs: Fmt.plural(v.flown, "run"), profit: Fmt.money(v.realised) }) + owed,
+          "", null);
       }
       return "";
     }
@@ -7791,28 +9162,28 @@ const ViewPlan = (() => {
     const offPlan = rt.flewTo !== null && rt.flewTo !== undefined;
 
     if (rt.ambiguous) {
-      return card("?", "check", "What did you buy?", askText(i), "warn", buyActions(i));
+      return card("?", tr("check"), tr("What did you buy?"), askText(i), "warn", buyActions(i));
     }
 
     if (rt.status === "pending") {
       if (Plan.offered()) return "";
       const late = Trip.lateness(now);
       if (late) {
-        return card(Fmt.duration(late.by), "late", "Still to board",
-          "Planned for " + Fmt.clock(leg.depart) + ". Re-plan to use current stock.",
+        return card(Fmt.duration(late.by), tr("late"), tr("Still to board"),
+          tr("Planned for {time}. Re-plan to use current stock.", { time: Fmt.clock(leg.depart) }),
           late.hard ? "bad" : "warn",
-          `<div class="o-acts">${planButton("Re-plan from now")}</div>`);
+          `<div class="o-acts">${planButton(tr("Re-plan from now"))}</div>`);
       }
       const due = leg.depart - now;
-      const take = "Take " + Fmt.money(leg.units * (leg.unit_cost || 0)) + ".";
+      const take = tr("Take {cash}.", { cash: Fmt.money(leg.units * (leg.unit_cost || 0)) });
       const pick = preselectButton(leg.country);
       if (due <= 60_000) {
-        return card("Go", "board now", "Fly to " + where,
-          "Buy " + what + ". " + take + (leg.dose ? " Take your drug first." : ""),
+        return card(tr("Go"), tr("board now"), tr("Fly to {where}", { where }),
+          tr("Buy {what}.", { what }) + " " + take + (leg.dose ? " " + tr("Take your drug first.") : ""),
           "go", pick);
       }
-      return card(Fmt.countdown(due), "until you board", "Fly to " + where,
-        "Buy " + what + ". " + take + (leg.dose ? " Waits for your drug cooldown." : ""),
+      return card(Fmt.countdown(due), tr("until you board"), tr("Fly to {where}", { where }),
+        tr("Buy {what}.", { what }) + " " + take + (leg.dose ? " " + tr("Waits for your drug cooldown.") : ""),
         "", pick, { live: "countdown", to: leg.depart });
     }
 
@@ -7822,31 +9193,33 @@ const ViewPlan = (() => {
       const from = rt.departedAt || (land - flight);
       const progress = Math.min(1, Math.max(0, (now - from) / Math.max(1, land - from)));
       const sub = offPlan
-        ? "Off plan. Torn Oracle re-plans when you are home."
-        : "Then buy " + what + "." + landingText(code, leg.item_id, rt.arrivalAt, leg.wait);
-      return card(Fmt.countdown(land - now), "until you land", "Landing in " + where,
+        ? tr("Off plan. Torn Oracle re-plans when you are home.")
+        : tr("Then buy {what}.", { what }) + landingText(code, leg.item_id, rt.arrivalAt, leg.wait);
+      return card(Fmt.countdown(land - now), tr("until you land"), tr("Landing in {where}", { where }),
         sub, "", null, { live: "countdown", to: land, progress });
     }
 
     if (rt.status === "abroad") {
       if (Trip.unitsBought(rt)) {
-        return card(String(Trip.unitsBought(rt)), "bought", "Fly home",
+        return card(String(Trip.unitsBought(rt)), tr("bought"), tr("Fly home"),
           caseText(i) + ".", "go", buyActions(i));
       }
       if (offPlan) {
-        return card("Buy", "you have landed", "You are in " + where,
-          "Not the planned country. Buys are still recorded.", "go", buyActions(i));
+        return card(tr("Buy"), tr("you have landed"), tr("You are in {where}", { where }),
+          tr("Not the planned country. Buys are still recorded."), "go", buyActions(i));
       }
-      return card("Buy", "you have landed", what + " in " + where,
-        Fmt.money(leg.units * (leg.unit_cost || 0)) + " at "
-        + Fmt.price(leg.unit_cost) + " each.", "go", buyActions(i));
+      return card(tr("Buy"), tr("you have landed"), tr("{what} in {where}", { what, where }),
+        tr("{total} at {each} each.", {
+          total: Fmt.money(leg.units * (leg.unit_cost || 0)),
+          each: Fmt.price(leg.unit_cost),
+        }), "go", buyActions(i));
     }
 
     if (rt.status === "returning") {
       const flight = (Data.flightMinutes(code, Settings.get("travel_type")) || 0) * 60_000;
       const home = rt.arrivalAt || ((rt.leftAt || now) + flight);
-      return card(Fmt.countdown(home - now), "until you're home", "Flying home",
-        Trip.unitsBought(rt) ? caseText(i) + " in the case." : "Nothing recorded yet.",
+      return card(Fmt.countdown(home - now), tr("until you're home"), tr("Flying home"),
+        Trip.unitsBought(rt) ? tr("{items} in the case.", { items: caseText(i) }) : tr("Nothing recorded yet."),
         "", buyActions(i), { live: "countdown", to: home });
     }
 
@@ -7854,23 +9227,28 @@ const ViewPlan = (() => {
   }
 
   function chanceText(leg) {
-    return Fmt.hitPct(leg.hit) + (leg.wait ? "% catch chance" : "% confidence");
+    return leg.wait
+      ? tr("{pct}% catch chance", { pct: Fmt.hitPct(leg.hit) })
+      : tr("{pct}% confidence", { pct: Fmt.hitPct(leg.hit) });
   }
 
   function landingText(code, itemId, arrivalAt, wait) {
     if (!arrivalAt || arrivalAt <= Date.now() || !Oracle.haveToken()) return "";
     const got = loadLanding(code, itemId, arrivalAt, wait);
     if (got.loading || got.failed) return "";
-    if (got.wait) return " " + Fmt.hitPct(got.hit) + "% catch chance for the restock.";
-    return " " + Fmt.hitPct(got.hit) + "% confidence at landing"
-      + (got.shelf ? ", ~" + Fmt.count(got.shelf) + " on the shelf." : ".");
+    if (got.wait) return " " + tr("{pct}% catch chance for the restock.", { pct: Fmt.hitPct(got.hit) });
+    return " " + (got.shelf
+      ? tr("{pct}% confidence at landing, ~{shelf} on the shelf.", {
+        pct: Fmt.hitPct(got.hit), shelf: Fmt.count(got.shelf),
+      })
+      : tr("{pct}% confidence at landing.", { pct: Fmt.hitPct(got.hit) }));
   }
 
   function preselectButton(code) {
     if (!Page.canPreselect(code)) return null;
     return `<div class="o-acts">
       <button type="button" class="o-btn" data-act="preselect" data-code="${code}">
-        Select ${Fmt.esc(Data.name(code))}</button>
+        ${Fmt.esc(tr("Select {country}", { country: Data.name(code) }))}</button>
     </div>`;
   }
 
@@ -7886,12 +9264,13 @@ const ViewPlan = (() => {
     const s = Trip.get();
     const a = s.runtime[i].ambiguous || {};
     const leg = s.legs[i];
-    if (a.drop === null || a.drop === undefined) return "Torn Oracle could not see your wallet.";
+    if (a.drop === null || a.drop === undefined) return tr("Torn Oracle could not see your wallet.");
     if (a.itemName) {
-      return "Cash fell " + Fmt.money(a.drop) + ". That is "
-           + Fmt.esc(a.itemName) + ", not " + Fmt.esc(leg.item_name) + ".";
+      return tr("Cash fell {drop}. That is {item}, not {planned}.", {
+        drop: Fmt.money(a.drop), item: Fmt.esc(a.itemName), planned: Fmt.esc(leg.item_name),
+      });
     }
-    return "Cash fell " + Fmt.money(a.drop) + ". No single item on the shelf matches.";
+    return tr("Cash fell {drop}. No single item on the shelf matches.", { drop: Fmt.money(a.drop) });
   }
 
   function buyActions(i) {
@@ -7912,11 +9291,11 @@ const ViewPlan = (() => {
 
     const parts = [];
     if (rt.boughtQty === null && !Trip.extras(rt).length) {
-      parts.push(btn(guessUnits, "Bought " + guessUnits + " x " + guessName, true));
-      parts.push(btn(0, "None", false));
+      parts.push(btn(guessUnits, tr("Bought {units} x {name}", { units: guessUnits, name: guessName }), true));
+      parts.push(btn(0, tr("None"), false));
     }
     parts.push(`<button type="button" class="o-btn" data-act="edit-buy" data-leg="${i}">
-      ${rt.boughtQty === null ? "Something else" : "Change"}</button>`);
+      ${Fmt.esc(rt.boughtQty === null ? tr("Something else") : tr("Change"))}</button>`);
     return `<div class="o-acts">${parts.join("")}</div>`;
   }
 
@@ -7950,25 +9329,25 @@ const ViewPlan = (() => {
         ${select(line.itemId, n)}
         <input type="number" data-role="buy-units" data-line="${n}" min="0"
                max="${Trip.carryable(i)}" step="1" value="${Fmt.esc(line.units)}"
-               aria-label="How many">
+               aria-label="${Fmt.esc(tr("How many"))}">
         ${n > 0 ? `<button type="button" class="o-icon" data-act="buy-drop" data-line="${n}"
-                   aria-label="Remove">&times;</button>` : "<span></span>"}
+                   aria-label="${Fmt.esc(tr("Remove"))}">&times;</button>` : "<span></span>"}
       </div>`).join("");
 
     const state = shops[country] || {};
     const thin = shelf.length || state.rows ? ""
       : state.failed
-        ? `<div class="o-note is-warn">The shop could not be read. Only the planned item is listed.</div>`
-        : `<div class="o-note">Reading the shop…</div>`;
+        ? `<div class="o-note is-warn">${Fmt.esc(tr("The shop could not be read. Only the planned item is listed."))}</div>`
+        : `<div class="o-note">${Fmt.esc(tr("Reading the shop…"))}</div>`;
 
     return `<div class="o-buy">
-      <div class="o-buy-head">Bought in ${Fmt.esc(Data.name(country))}</div>
+      <div class="o-buy-head">${Fmt.esc(tr("Bought in {country}", { country: Data.name(country) }))}</div>
       ${rows}
-      <button type="button" class="o-link" data-act="buy-add">Add another item</button>
+      <button type="button" class="o-link" data-act="buy-add">${Fmt.esc(tr("Add another item"))}</button>
       ${thin}
       <div class="o-acts">
-        <button type="button" class="o-btn is-primary" data-act="buy-save" data-leg="${i}">Save</button>
-        <button type="button" class="o-btn" data-act="buy-cancel">Cancel</button>
+        <button type="button" class="o-btn is-primary" data-act="buy-save" data-leg="${i}">${Fmt.esc(tr("Save"))}</button>
+        <button type="button" class="o-btn" data-act="buy-cancel">${Fmt.esc(tr("Cancel"))}</button>
       </div>
     </div>`;
   }
@@ -8015,35 +9394,37 @@ const ViewPlan = (() => {
   function summaryBlock(sum) {
     const runs = sum.runs;
     const count = (status) => runs.filter((r) => r.status === status).length;
-    const misses = [count("missed") ? count("missed") + " with no buy" : null,
-                    count("unconfirmed") ? count("unconfirmed") + " not recorded" : null]
+    const misses = [count("missed") ? tr("{n} with no buy", { n: count("missed") }) : null,
+                    count("unconfirmed") ? tr("{n} not recorded", { n: count("unconfirmed") }) : null]
       .filter(Boolean).join(", ");
     const starts = runs.map((r) => r.departedAt).filter(Boolean);
     const ends = runs.map((r) => r.homeAt).filter(Boolean);
     const from = starts.length ? Math.min(...starts) : null;
     const to = ends.length ? Math.max(...ends) : null;
     const span = from && to && to > from;
-    const what = (r) => r.status === "unconfirmed" ? "Not recorded"
+    const what = (r) => r.status === "unconfirmed" ? Fmt.esc(tr("Not recorded"))
       : r.items.length ? r.items.map((i) => i.units + " x " + Fmt.esc(i.name)).join(" + ")
-        : "Nothing bought";
+        : Fmt.esc(tr("Nothing bought"));
     return `<section class="o-hist-card o-summary">
-      <div class="o-hist-head"><h4>Plan summary</h4>
-        <button type="button" class="o-icon" data-act="dismiss-summary" aria-label="Dismiss">&times;</button></div>
+      <div class="o-hist-head"><h4>${Fmt.esc(tr("Plan summary"))}</h4>
+        <button type="button" class="o-icon" data-act="dismiss-summary" aria-label="${Fmt.esc(tr("Dismiss"))}">&times;</button></div>
       <div class="o-hist-tiles">
-        ${tile("Profit", Fmt.esc(Fmt.money(sum.profit)), "Spent " + Fmt.esc(Fmt.money(sum.spend)),
+        ${tile(Fmt.esc(tr("Profit")), Fmt.esc(Fmt.money(sum.profit)),
+               Fmt.esc(tr("Spent {amount}", { amount: Fmt.money(sum.spend) })),
                sum.profit < 0 ? "bad" : "")}
-        ${tile("Runs", runs.length + " of " + sum.planned, misses || "None missed")}
-        ${tile("Time", span ? Fmt.esc(Fmt.duration(to - from)) : "—",
-               span ? Fmt.esc(Fmt.clock(from) + " to " + Fmt.clock(to)) : "")}
-        ${tile("Items", sum.units.toLocaleString(),
-               sum.units ? Fmt.esc(Fmt.money(Math.round(sum.profit / sum.units))) + " each" : "")}
+        ${tile(Fmt.esc(tr("Runs")), Fmt.esc(tr("{done} of {planned}", { done: runs.length, planned: sum.planned })),
+               Fmt.esc(misses || tr("None missed")))}
+        ${tile(Fmt.esc(tr("Time")), span ? Fmt.esc(Fmt.duration(to - from)) : "—",
+               span ? Fmt.esc(tr("{from} to {to}", { from: Fmt.clock(from), to: Fmt.clock(to) })) : "")}
+        ${tile(Fmt.esc(tr("Items")), sum.units.toLocaleString(),
+               sum.units ? Fmt.esc(tr("{amount} each", { amount: Fmt.money(Math.round(sum.profit / sum.units)) })) : "")}
       </div>
       ${runs.map((r) => `<div class="o-hist-run${r.status === "done" ? "" : " is-" + r.status}">
         <span class="o-hist-when">${r.departedAt ? Fmt.esc(Fmt.clock(r.departedAt)) : "—"}</span>
         <span class="o-hist-name">${Flags.place(r.country)}<span class="o-sub">${what(r)}</span></span>
         <b class="o-hist-val">${r.status === "unconfirmed" ? "—" : Fmt.esc(Fmt.money(r.profit))}</b>
       </div>`).join("")}
-      ${sum.reason ? `<p class="o-note">${Fmt.esc(sum.reason)}</p>` : ""}
+      ${sum.reason ? `<p class="o-note">${Fmt.esc(tr(sum.reason))}</p>` : ""}
     </section>`;
   }
 
@@ -8051,17 +9432,17 @@ const ViewPlan = (() => {
     const list = Tracking.list();
     if (!list.length) return "";
     return `<section class="o-hist-card o-tracking">
-      <div class="o-hist-head"><h4>Board reminders</h4></div>
+      <div class="o-hist-head"><h4>${Fmt.esc(tr("Board reminders"))}</h4></div>
       ${list.map((t) => {
-        const take = t.cost > 0 ? " · Take " + Fmt.esc(Fmt.money(Tracking.take(t))) : "";
+        const take = t.cost > 0 ? " · " + Fmt.esc(tr("Take {cash}", { cash: Fmt.money(Tracking.take(t)) })) : "";
         return `<div class="o-hist-run">
-          <span class="o-hist-when">${t.at ? Fmt.board(t.at) : '<span class="muted">no Board time</span>'}</span>
+          <span class="o-hist-when">${t.at ? Fmt.board(t.at) : `<span class="muted">${Fmt.esc(tr("no Board time"))}</span>`}</span>
           <span class="o-hist-name">${Fmt.esc(t.name)}<span class="o-sub">${Flags.place(t.code)}${take}</span></span>
           <button type="button" class="o-icon" data-act="untrack" data-key="${Fmt.esc(t.key)}"
-            aria-label="Stop the reminder for ${Fmt.esc(t.name)}">&times;</button>
+            aria-label="${Fmt.esc(tr("Stop the reminder for {name}", { name: t.name }))}">&times;</button>
         </div>`;
       }).join("")}
-      <p class="o-note">Set with the bell on the Shops tab.</p>
+      <p class="o-note">${Fmt.esc(tr("Set with the bell on the Shops tab."))}</p>
     </section>`;
   }
 
@@ -8075,41 +9456,42 @@ const ViewPlan = (() => {
       let outcome;
       if (bought > 0) {
         outcome = `<span class="go money">${Fmt.esc(Fmt.money(Trip.marginBought(i)))}</span>`
-                + `<span class="o-sub">${bought} bought</span>`;
+                + `<span class="o-sub">${Fmt.esc(tr("{n} bought", { n: bought }))}</span>`;
       } else if (rt.status === "unconfirmed") {
-        outcome = `<span class="warn">not recorded</span>`;
+        outcome = `<span class="warn">${Fmt.esc(tr("not recorded"))}</span>`;
       } else if (rt.status === "missed") {
-        outcome = `<span class="bad">no buy</span>`;
+        outcome = `<span class="bad">${Fmt.esc(tr("no buy"))}</span>`;
       } else {
         outcome = `<span class="money">${Fmt.esc(Fmt.money(leg.units * (leg.unit_margin || 0)))}</span>`
-                + `<span class="o-sub">expected</span>`;
+                + `<span class="o-sub">${Fmt.esc(tr("expected"))}</span>`;
       }
 
       const what = bought > 0 ? caseText(i)
         : Fmt.esc(leg.units) + " x " + Fmt.esc(leg.item_name);
-      const note = rt.flewTo ? " · not " + Fmt.esc(Data.name(leg.country))
-        : bought > 0 && rt.item ? " · planned " + Fmt.esc(rt.item.swappedFrom) : "";
+      const note = rt.flewTo ? " · " + Fmt.esc(tr("not {country}", { country: Data.name(leg.country) }))
+        : bought > 0 && rt.item ? " · " + Fmt.esc(tr("planned {item}", { item: rt.item.swappedFrom })) : "";
       const conf = (rt.status === "pending" || rt.status === "enroute") && typeof leg.hit === "number"
         ? " · " + Fmt.esc(chanceText(leg)) : "";
       const exp = rt.status === "pending" ? ViewExports.bestFor(leg.country) : null;
-      const take = exp ? `<span class="o-sub">Take ${Fmt.esc(exp.units)} x ${Fmt.esc(exp.name)} `
-        + `<span class="go">+${Fmt.esc(Fmt.money(exp.profit))}</span></span>` : "";
+      const take = exp ? `<span class="o-sub">${tr("Take {units} x {name}", {
+        units: Fmt.esc(exp.units), name: Fmt.esc(exp.name),
+      })} <span class="go">+${Fmt.esc(Fmt.money(exp.profit))}</span></span>` : "";
       const editable = rt.landedAt !== null;
       const landAt = rt.landedAt || (rt.status === "enroute" && rt.arrivalAt) || leg.land;
       const homeAt = rt.homeAt || (rt.status === "returning" && rt.arrivalAt) || leg.home_again;
 
       return `<tr class="${rowClass(i, rt, now)}">
         <td class="clock">${Fmt.esc(Fmt.clock(rt.departedAt || leg.depart))}
-          <span class="o-sub">${legState(i, rt, now)}</span></td>
+          <span class="o-sub">${Fmt.esc(legState(i, rt, now))}</span></td>
         <td>${what}
           <span class="o-sub">${Flags.place(Trip.legCountry(i))}${note}${conf}</span>${take}</td>
         <td class="num o-col-mid money">${Fmt.esc(Fmt.money(spend))}
-          <span class="o-sub">${Fmt.esc(Fmt.price(leg.unit_cost || 0))} each</span></td>
+          <span class="o-sub">${Fmt.esc(tr("{amount} each", { amount: Fmt.price(leg.unit_cost || 0) }))}</span></td>
         <td class="num clock o-col-extra">${Fmt.esc(Fmt.clock(landAt))}
-          <span class="o-sub">home ${Fmt.esc(Fmt.clock(homeAt))}</span></td>
+          <span class="o-sub">${Fmt.esc(tr("home {time}", { time: Fmt.clock(homeAt) }))}</span></td>
         <td class="num">${outcome}${editable
           ? `<button type="button" class="o-link" data-act="edit-buy" data-leg="${i}">${
-              rt.boughtQty === null && !bought ? "record" : "change"}</button>`
+              Fmt.esc(rt.boughtQty === null && !bought ? tr("record") : tr("change"))}</button>`
           : ""}</td>
       </tr>`;
     });
@@ -8117,15 +9499,17 @@ const ViewPlan = (() => {
     const v = Trip.value();
     return `<div class="o-scroll"><table>
       <thead><tr>
-        <th>Board</th><th>Run</th>
-        <th class="num o-col-mid" title="Cash to take">Take</th>
-        <th class="num o-col-extra">Land</th>
-        <th class="num">Profit</th>
+        <th>${Fmt.esc(tr("Board"))}</th><th>${Fmt.esc(tr("Run"))}</th>
+        <th class="num o-col-mid" title="${Fmt.esc(tr("Cash to take"))}">${Fmt.esc(tr("Take"))}</th>
+        <th class="num o-col-extra">${Fmt.esc(tr("Land"))}</th>
+        <th class="num">${Fmt.esc(tr("Profit"))}</th>
       </tr></thead>
       <tbody>${rows.join("")}</tbody>
-      <tfoot><tr><td colspan="5">${Fmt.plural(s.legs.length, "run")} ·
-        <b>${Fmt.esc(Fmt.money(v.realised))}</b> made ·
-        ${Fmt.esc(Fmt.money(v.expected))} to come</td></tr></tfoot>
+      <tfoot><tr><td colspan="5">${tr("{runs} · {made} made · {expected} to come", {
+        runs: Fmt.esc(Fmt.plural(s.legs.length, "run")),
+        made: `<b>${Fmt.esc(Fmt.money(v.realised))}</b>`,
+        expected: Fmt.esc(Fmt.money(v.expected)),
+      })}</td></tr></tfoot>
     </table></div>`;
   }
 
@@ -8142,15 +9526,17 @@ const ViewPlan = (() => {
       return `<div class="o-choice">
         <div class="o-choice-head">
           <b class="money">${Fmt.esc(Fmt.money(total(day)))}</b>
-          <span class="o-sub">${Fmt.esc(Fmt.plural(day.length, "run"))} · home
-            ${Fmt.esc(Fmt.clock(day[day.length - 1].home_again))}</span>
+          <span class="o-sub">${Fmt.esc(tr("{runs} · home {time}", {
+            runs: Fmt.plural(day.length, "run"),
+            time: Fmt.clock(day[day.length - 1].home_again),
+          }))}</span>
         </div>
         <ol class="o-choice-runs">${runs}</ol>
         <button type="button" class="o-btn is-primary" data-act="choose"
-          data-day="${offer.days.indexOf(day)}">Follow this plan</button>
+          data-day="${offer.days.indexOf(day)}">${Fmt.esc(tr("Follow this plan"))}</button>
       </div>`;
     }).join("");
-    return `<div class="o-note">Pick a plan to follow.</div>
+    return `<div class="o-note">${Fmt.esc(tr("Pick a plan to follow."))}</div>
       <div class="o-choices">${cols}</div>`;
   }
 
@@ -8166,26 +9552,26 @@ const ViewPlan = (() => {
 
   function legState(i, rt, now) {
     switch (rt.status) {
-      case "done": return "flown";
-      case "missed": return "no buy";
-      case "unconfirmed": return "flown";
-      case "enroute": return "in the air";
-      case "abroad": return "at the shop";
-      case "returning": return "flying home";
+      case "done": return tr("flown");
+      case "missed": return tr("no buy");
+      case "unconfirmed": return tr("flown");
+      case "enroute": return tr("in the air");
+      case "abroad": return tr("at the shop");
+      case "returning": return tr("flying home");
       default: break;
     }
     if (i !== Trip.currentIndex()) return "";
     const late = Trip.lateness(now);
-    if (late) return "late by " + Fmt.duration(late.by);
+    if (late) return tr("late by {dur}", { dur: Fmt.duration(late.by) });
     const due = Trip.get().legs[i].depart - now;
-    return due <= 60_000 ? "go now" : "in " + Fmt.countdown(due);
+    return due <= 60_000 ? tr("go now") : tr("in {time}", { time: Fmt.countdown(due) });
   }
 
   function notes() {
     const s = Trip.get();
     const status = Plan.status();
     if (status.running) {
-      return `<div class="o-note">${Fmt.esc(status.stage || "Planning…")}</div>`;
+      return `<div class="o-note">${Fmt.esc(status.stage || tr("Planning…"))}</div>`;
     }
     const offer = Plan.offered();
     if (!s.active) return offer && offer.note ? `<div class="o-note">${Fmt.esc(offer.note)}</div>` : "";
@@ -8193,9 +9579,10 @@ const ViewPlan = (() => {
     const out = [];
     const open = s.runtime.findIndex((rt) => rt.ambiguous);
     if (open >= 0 && open !== Trip.currentIndex()) {
-      out.push(`<div class="o-note is-warn">Record what you bought in
-        ${Fmt.esc(Data.name(Trip.legCountry(open)))}.
-        <button type="button" class="o-link" data-act="edit-buy" data-leg="${open}">Record</button></div>`);
+      out.push(`<div class="o-note is-warn">${Fmt.esc(tr("Record what you bought in {country}.", {
+        country: Data.name(Trip.legCountry(open)),
+      }))} <button type="button" class="o-link" data-act="edit-buy" data-leg="${open}">${
+        Fmt.esc(tr("Record"))}</button></div>`);
     }
     const note = offer ? offer.note : Trip.started() ? null : s.planNote;
     if (note) {
@@ -8210,24 +9597,26 @@ const ViewPlan = (() => {
 
   function scopeText() {
     const codes = Settings.get("plan_countries");
-    if (!codes || !codes.length) return "Every country";
+    if (!codes || !codes.length) return tr("Every country");
     if (codes.length === 1) return Data.name(codes[0]);
-    return codes.length + " countries";
+    return tr("{n} countries", { n: codes.length });
   }
 
   function hoursPicker() {
     const now = Settings.get("end_hours");
     const list = HOURS.includes(now) ? HOURS : HOURS.concat([now]).sort((a, b) => a - b);
-    return `<select class="o-hours" data-role="hours" aria-label="Hours to plan ahead"
-      title="Hours to plan ahead">${list.map((h) =>
-        `<option value="${h}"${h === now ? " selected" : ""}>${h}h</option>`).join("")}</select>`;
+    return `<select class="o-hours" data-role="hours" aria-label="${Fmt.esc(tr("Hours to plan ahead"))}"
+      title="${Fmt.esc(tr("Hours to plan ahead"))}">${list.map((h) =>
+        `<option value="${h}"${h === now ? " selected" : ""}>${Fmt.esc(tr("{h}h", { h }))}</option>`).join("")}</select>`;
   }
 
   function sellPicker() {
     const now = Settings.get("sell_to");
-    return `<select class="o-hours" data-role="sell" aria-label="Sell to">${
+    return `<select class="o-hours" data-role="sell" aria-label="${Fmt.esc(tr("Sell to"))}">${
       Settings.BY_NAME.sell_to.choices().map(([v, label]) =>
-        `<option value="${v}"${v === now ? " selected" : ""}>Sell to ${Fmt.esc(label.toLowerCase())}</option>`).join("")}</select>`;
+        `<option value="${v}"${v === now ? " selected" : ""}>${Fmt.esc(
+          tr("Sell to {target}", { target: typeof I18n !== "undefined" && I18n.isZh() ? label : label.toLowerCase() })
+        )}</option>`).join("")}</select>`;
   }
 
   function onboarding() {
@@ -8237,41 +9626,42 @@ const ViewPlan = (() => {
       <span class="o-acct-dot${done ? " is-go" : ""}"></span>
       <span class="o-row-text">
         <span class="o-row-label">${Fmt.esc(title)}</span>
-        <span class="o-row-help">${body}</span>
+        <span class="o-row-help">${Fmt.esc(body)}</span>
       </span>
-      <span class="o-state ${done ? "go" : "muted"}">${done ? "Done" : "To do"}</span>
+      <span class="o-state ${done ? "go" : "muted"}">${Fmt.esc(done ? tr("Done") : tr("To do"))}</span>
     </div>`;
 
     return `<div class="o-sect"><div class="o-sect-body">
-      ${step(haveKey, "Add your Torn API key",
-        "A Limited key. It stays in this browser.")}
-      ${step(haveToken, "Create a free Torn Oracle account",
-        "Stock, restock times and forecasts come from its server.")}
+      ${step(haveKey, tr("Add your Torn API key"),
+        tr("A Limited key. It stays in this browser."))}
+      ${step(haveToken, tr("Create a free Torn Oracle account"),
+        tr("Stock, restock times and forecasts come from its server."))}
     </div></div>
     <div class="o-acts">
       <button type="button" class="o-btn is-primary" data-act="settings">
-        ${haveKey ? "Create my account" : "Add my key"}</button>
+        ${Fmt.esc(haveKey ? tr("Create my account") : tr("Add my key"))}</button>
     </div>`;
   }
 
   function raceBanner() {
-    return `<div class="o-banner"><b>You are in a race.</b> Finish or leave it to fly.</div>`;
+    return `<div class="o-banner"><b>${Fmt.esc(tr("You are in a race."))}</b> ${
+      Fmt.esc(tr("Finish or leave it to fly."))}</div>`;
   }
 
   function planButton(label) {
     const busy = Plan.status().running;
     return `<button type="button" class="o-btn is-primary${busy ? " is-busy" : ""}" data-act="plan"
         ${busy ? "disabled" : ""}>
-        ${busy ? '<span class="o-spin" aria-hidden="true"></span>Planning' : label}</button>`;
+        ${busy ? '<span class="o-spin" aria-hidden="true"></span>' + Fmt.esc(tr("Planning")) : Fmt.esc(label)}</button>`;
   }
 
   function controls() {
     const s = Trip.get();
     return `<div class="o-acts">
-      ${planButton(s.active ? "Re-plan" : "Plan my runs")}
+      ${planButton(s.active ? tr("Re-plan") : tr("Plan my runs"))}
       ${hoursPicker()}
       ${sellPicker()}
-      ${s.active ? '<button type="button" class="o-btn" data-act="stop">Stop</button>' : ""}
+      ${s.active ? `<button type="button" class="o-btn" data-act="stop">${Fmt.esc(tr("Stop"))}</button>` : ""}
       <span class="o-grow"></span>
       <button type="button" class="o-btn" data-act="scope">${Fmt.esc(scopeText())}</button>
     </div>`;
@@ -8303,7 +9693,7 @@ const ViewPlan = (() => {
         else if (act === "scope") ViewSettings.reveal("plan_countries");
         else if (act === "preselect") {
           if (!Page.preselect(btn.dataset.code)) {
-            Panel.flash("Torn's destination list is not on this page.", "warn", "plan");
+            Panel.flash(tr("Torn's destination list is not on this page."), "warn", "plan");
           }
         } else if (act === "confirm-buy") {
           Trip.setBuy(Number(btn.dataset.leg), {
@@ -8355,7 +9745,7 @@ const ViewPlan = (() => {
     if (hours) {
       hours.addEventListener("change", () => {
         Settings.set("end_hours", Number(hours.value));
-        if (Trip.get().active) Panel.flash("Re-plan to use " + hours.value + " hours.", "", "plan");
+        if (Trip.get().active) Panel.flash(tr("Re-plan to use {hours} hours.", { hours: hours.value }), "", "plan");
       });
     }
     const sell = el.querySelector('[data-role="sell"]');
@@ -8363,7 +9753,10 @@ const ViewPlan = (() => {
       sell.addEventListener("change", () => {
         Settings.set("sell_to", sell.value);
         if (Trip.get().active) {
-          Panel.flash("Re-plan to " + sell.selectedOptions[0].text.toLowerCase() + ".", "", "plan");
+          const text = sell.selectedOptions[0].text;
+          Panel.flash(tr("Re-plan to {mode}.", {
+            mode: typeof I18n !== "undefined" && I18n.isZh() ? text : text.toLowerCase(),
+          }), "", "plan");
         }
       });
     }
@@ -8389,6 +9782,10 @@ const ViewPlan = (() => {
 
 const ViewShops = (() => {
   "use strict";
+
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
+  const loc = () => (typeof I18n !== "undefined" ? I18n.locale() : []);
 
   const ROW_CAP = 14;
   const SHOP_EVERY_MS = 15_000;
@@ -8501,7 +9898,7 @@ const ViewShops = (() => {
 
   function render(el) {
     if (!Oracle.haveToken()) {
-      el.innerHTML = Gate.account("see the foreign shops");
+      el.innerHTML = Gate.account(tr("see the foreign shops"));
       Gate.wire(el);
       return;
     }
@@ -8512,20 +9909,22 @@ const ViewShops = (() => {
   }
 
   function ensureChrome(el) {
-    if (el.querySelector(".o-shop-head")) return;
+    const lang = typeof I18n !== "undefined" ? I18n.lang() : "en";
+    const head = el.querySelector(".o-shop-head");
+    if (head && head.dataset.lang === lang) return;
     const picker = Data.list().map((c) =>
-      `<option value="${c.code}">${Fmt.esc(c.name)}</option>`
+      `<option value="${c.code}">${Fmt.esc(Data.name(c.code))}</option>`
     ).join("");
-    el.innerHTML = `<div class="o-acts o-shop-head" style="margin-top:0">
+    el.innerHTML = `<div class="o-acts o-shop-head" data-lang="${lang}" style="margin-top:0">
       <select data-act="country">${picker}</select>
       <select data-act="sort">
-        <option value="margin">Best margin</option>
-        <option value="restock">Soonest restock</option>
-        <option value="stock">In stock now</option>
-        <option value="name">Name</option>
-        <option value="category">Category</option>
+        <option value="margin">${Fmt.esc(tr("Best margin"))}</option>
+        <option value="restock">${Fmt.esc(tr("Soonest restock"))}</option>
+        <option value="stock">${Fmt.esc(tr("In stock now"))}</option>
+        <option value="name">${Fmt.esc(tr("Name"))}</option>
+        <option value="category">${Fmt.esc(tr("Category"))}</option>
       </select>
-      <button type="button" class="o-btn" data-act="fly" hidden>Fly</button>
+      <button type="button" class="o-btn" data-act="fly" hidden>${Fmt.esc(tr("Fly"))}</button>
     </div>
     <div class="o-shop-body"></div>`;
     wireChrome(el);
@@ -8543,12 +9942,12 @@ const ViewShops = (() => {
   function renderBody(body, code) {
     if (!body) return;
     if (loading && (!data || data.code !== code)) {
-      body.innerHTML = `<div class="o-empty">Reading the shelf…</div>`;
+      body.innerHTML = `<div class="o-empty">${Fmt.esc(tr("Reading the shelf…"))}</div>`;
       return;
     }
     if (error) { body.innerHTML = `<div class="o-note is-warn">${Fmt.esc(error)}</div>`; return; }
     if (!data || data.code !== code) {
-      body.innerHTML = `<div class="o-empty">Nothing loaded yet.</div>`;
+      body.innerHTML = `<div class="o-empty">${Fmt.esc(tr("Nothing loaded yet."))}</div>`;
       load();
       return;
     }
@@ -8634,29 +10033,32 @@ const ViewShops = (() => {
       const land = f ? landCell(f) : noForecast(item.item_id);
       const departAt = Tracking.boardAt(f, data.reasons[String(item.item_id)], data.code);
       const take = departAt && cap && item.cost
-        ? `<span class="o-sub">Take ${Fmt.esc(Fmt.money(cap * item.cost))}</span>` : "";
+        ? `<span class="o-sub">${Fmt.esc(tr("Take {cash}", { cash: Fmt.money(cap * item.cost) }))}</span>` : "";
       const mine = data.landAt ? (data.atLanding[String(item.item_id)] || null) : null;
       const yours = mine
         ? `${Fmt.esc(Fmt.hitPct(mine.hit))}%`
-          + (mine.wait ? '<span class="o-sub">catch chance</span>'
-            : mine.shelf ? `<span class="o-sub">${Fmt.esc(Fmt.count(mine.shelf))} on shelf</span>` : "")
+          + (mine.wait ? `<span class="o-sub">${Fmt.esc(tr("catch chance"))}</span>`
+            : mine.shelf ? `<span class="o-sub">${Fmt.esc(tr("{shelf} on shelf", { shelf: Fmt.count(mine.shelf) }))}</span>` : "")
         : '<span class="muted">—</span>';
       const board = departAt ? Fmt.board(departAt) : '<span class="muted">—</span>';
       const key = data.code + ":" + item.item_id;
       const on = Tracking.has(data.code, item.item_id);
       if (on) Tracking.note(data.code, item.item_id, departAt, item.cost);
+      const bellTip = on
+        ? tr("Board reminder on. You get an alert at every Board time.")
+        : tr("Remind me at Board time");
       const bell = data.landAt ? ""
         : `<button type="button" class="o-bell" data-bell="${item.item_id}" data-at="${departAt || ""}"
              data-name="${Fmt.esc(item.name)}" data-cost="${item.cost || ""}" aria-pressed="${on}"
-             title="${on ? "Board reminder on. You get an alert at every Board time." : "Remind me at Board time"}"
-             aria-label="Remind me at Board time for ${Fmt.esc(item.name)}">${BELL_ICON}</button>`;
+             title="${Fmt.esc(bellTip)}"
+             aria-label="${Fmt.esc(tr("Remind me at Board time for {name}", { name: item.name }))}">${BELL_ICON}</button>`;
       const open = chartOpen === key;
       const chart = `<button type="button" class="o-chart" data-chart="${item.item_id}"
-          aria-expanded="${open}" title="Stock history"
-          aria-label="Stock history for ${Fmt.esc(item.name)}">${CHART_ICON}</button>`;
+          aria-expanded="${open}" title="${Fmt.esc(tr("Stock history"))}"
+          aria-label="${Fmt.esc(tr("Stock history for {name}", { name: item.name }))}">${CHART_ICON}</button>`;
       return `${head}<tr>
         <td>${nameWith(item.name || "", chart)}
-          <span class="o-sub">${Fmt.esc(item.type || "—")}</span></td>
+          <span class="o-sub">${Fmt.esc(item.type ? Data.typeName(item.type) : "—")}</span></td>
         <td class="num">${qty > 0 ? `<span class="go">${Fmt.esc(Fmt.count(qty))}</span>`
                                   : '<span class="muted">0</span>'}
           <span class="o-sub">${Fmt.esc(Fmt.price(item.cost))}</span></td>
@@ -8666,7 +10068,7 @@ const ViewShops = (() => {
             ? PriceUI.hit("shops", item.item_id, item.name, item.market_value, '<span class="muted">—</span>')
             : `${PriceUI.hit("shops", item.item_id, item.name, item.market_value,
                 `<span class="${m > 0 ? "go" : "muted"} money">${Fmt.esc(Fmt.price(m))}</span>`)}
-               <span class="o-sub">${cap ? Fmt.esc(Fmt.money(m * cap) + " total") : "each"}</span>`}</td>
+               <span class="o-sub">${Fmt.esc(cap ? tr("{amount} total", { amount: Fmt.money(m * cap) }) : tr("each"))}</span>`}</td>
         <td class="o-col-extra">${Fmt.esc(Data.channel(item.item_id, item.market_value, item.sell_price) || "—")}</td>
         <td class="num o-col-extra">${ppm === null ? '<span class="muted">—</span>'
             : `<span class="${ppm > 0 ? "go" : "muted"} money">${Fmt.esc(Fmt.price(ppm))}</span>`}</td>
@@ -8678,23 +10080,23 @@ const ViewShops = (() => {
 
     const more = !grouped && scored.length > ROW_CAP
       ? `<div class="o-acts"><button type="button" class="o-btn" data-act="expand">
-           ${expanded ? "Show fewer" : "Show all " + scored.length}
+           ${Fmt.esc(expanded ? tr("Show fewer") : tr("Show all {n}", { n: scored.length }))}
          </button></div>`
       : "";
 
     return `<div class="o-scroll"><table>
       <thead><tr>
-        <th>Item</th>
-        <th class="num">Stock</th>
-        ${data.landAt ? `<th class="num" title="Confidence and shelf when your flight lands">
-          Land ${Fmt.esc(Fmt.clock(data.landAt))}</th>` : ""}
-        <th class="num o-col-extra" title="When the shelf is expected to restock">Restock</th>
-        <th class="num o-col-extra" title="Profit per item">Margin</th>
+        <th>${Fmt.esc(tr("Item"))}</th>
+        <th class="num">${Fmt.esc(tr("Stock"))}</th>
+        ${data.landAt ? `<th class="num" title="${Fmt.esc(tr("Confidence and shelf when your flight lands"))}">
+          ${Fmt.esc(tr("Land {time}", { time: Fmt.clock(data.landAt) }))}</th>` : ""}
+        <th class="num o-col-extra" title="${Fmt.esc(tr("When the shelf is expected to restock"))}">${Fmt.esc(tr("Restock"))}</th>
+        <th class="num o-col-extra" title="${Fmt.esc(tr("Profit per item"))}">${Fmt.esc(tr("Margin"))}</th>
         <th class="o-col-extra" title="Best place to sell">Sell</th>
-        <th class="num o-col-extra" title="Profit per minute of flight time">Profit/min</th>
+        <th class="num o-col-extra" title="${Fmt.esc(tr("Profit per minute of flight time"))}">${Fmt.esc(tr("Profit/min"))}</th>
         ${data.landAt ? ""
-          : `<th class="num" title="When to leave Torn">Board</th>
-             <th class="num" title="When to land abroad">Land</th>`}
+          : `<th class="num" title="${Fmt.esc(tr("When to leave Torn"))}">${Fmt.esc(tr("Board"))}</th>
+             <th class="num" title="${Fmt.esc(tr("When to land abroad"))}">${Fmt.esc(tr("Land"))}</th>`}
       </tr></thead>
       <tbody>${rows.join("")}</tbody></table></div>${more}`;
   }
@@ -8732,15 +10134,17 @@ const ViewShops = (() => {
 
   function historyPanel(item, key) {
     const h = histories.get(key);
-    const span = chartHours === 24 ? "24 hours" : "3 days";
+    const span = chartHours === 24 ? tr("24 hours") : tr("3 days");
     const seg = [24, 72].map((n) => `<button type="button" data-hours="${n}"
-        aria-pressed="${chartHours === n}">${n === 24 ? "24h" : "3d"}</button>`).join("");
+        aria-pressed="${chartHours === n}">${Fmt.esc(n === 24 ? tr("24h") : tr("3d"))}</button>`).join("");
     let body;
     if (h && h.hours === chartHours && h.data) body = stockChart(h.data, item);
     else if (h && h.hours === chartHours && h.error) body = `<div class="o-note is-warn">${Fmt.esc(h.error)}</div>`;
-    else body = `<div class="o-note">Reading the history…</div>`;
+    else body = `<div class="o-note">${Fmt.esc(tr("Reading the history…"))}</div>`;
     return `<div class="o-stock">
-      <div class="o-stock-head"><span class="o-stock-title">${Fmt.esc(item.name)} stock, last ${span}</span>
+      <div class="o-stock-head"><span class="o-stock-title">${Fmt.esc(tr("{name} stock, last {span}", {
+        name: item.name, span,
+      }))}</span>
         <span class="o-seg">${seg}</span></div>${body}</div>`;
   }
 
@@ -8786,8 +10190,9 @@ const ViewShops = (() => {
       <div class="o-stock-area"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${parts.join("")}</svg>
         <div class="o-stock-x">${labels}</div></div></div>`;
     return plot + stockStats(d, now) + `<div class="o-stock-key">
-      <span><i class="is-stock"></i>Stock</span><span><i class="is-empty"></i>Empty</span>
-      ${next ? '<span><i class="is-next"></i>Expected restock</span>' : ""}</div>`;
+      <span><i class="is-stock"></i>${Fmt.esc(tr("Stock"))}</span>
+      <span><i class="is-empty"></i>${Fmt.esc(tr("Empty"))}</span>
+      ${next ? `<span><i class="is-next"></i>${Fmt.esc(tr("Expected restock"))}</span>` : ""}</div>`;
   }
 
   function ticks(t0, t1) {
@@ -8798,28 +10203,34 @@ const ViewShops = (() => {
     const out = [];
     for (let at = start.getTime(); at <= t1; at += step) {
       if (at <= t0) continue;
-      out.push({ at, label: day ? new Date(at).toLocaleDateString([], { weekday: "short" }) : hourLabel(at) });
+      out.push({ at, label: day ? new Date(at).toLocaleDateString(loc(), { weekday: "short" }) : hourLabel(at) });
     }
     return out;
   }
 
   function hourLabel(at) {
     if (Settings.get("clock_24h")) return Fmt.clock(at);
-    return new Date(at).toLocaleTimeString([], { hour: "numeric", hour12: true });
+    return new Date(at).toLocaleTimeString(loc(), { hour: "numeric", hour12: true });
   }
 
   function stockStats(d, now) {
     const avg = (list) => list.reduce((a, b) => a + b, 0) / list.length;
     const sold = d.cycles.map((c) => c.sold_in_s).filter((v) => v !== null);
     const lines = [];
-    if (!d.cycles.length) lines.push("No restock seen in this time.");
+    if (!d.cycles.length) lines.push(Fmt.esc(tr("No restock seen in this time.")));
     else {
       lines.push(Fmt.esc(Fmt.plural(d.cycles.length, "restock")));
-      if (sold.length) lines.push(`Sells out in <b>${Fmt.esc(Fmt.duration(avg(sold) * 1000))}</b> on average`);
-      lines.push(`Empty for <b>${Fmt.esc(Fmt.duration(avg(d.cycles.map((c) => c.empty_s)) * 1000))}</b> before each restock`);
+      if (sold.length) {
+        lines.push(tr("Sells out in {dur} on average", {
+          dur: `<b>${Fmt.esc(Fmt.duration(avg(sold) * 1000))}</b>`,
+        }));
+      }
+      lines.push(tr("Empty for {dur} before each restock", {
+        dur: `<b>${Fmt.esc(Fmt.duration(avg(d.cycles.map((c) => c.empty_s)) * 1000))}</b>`,
+      }));
     }
     if (d.covered_from - d.since > 3600) {
-      lines.push(`Readings start ${Fmt.esc(Fmt.ago(now - d.covered_from * 1000))}`);
+      lines.push(Fmt.esc(tr("Readings start {ago}", { ago: Fmt.ago(now - d.covered_from * 1000) })));
     }
     return `<div class="o-stock-stats">${lines.map((l) => `<span>${l}</span>`).join("")}</div>`;
   }
@@ -8829,24 +10240,25 @@ const ViewShops = (() => {
     const clock = `<span class="clock">${Fmt.esc(Fmt.clock(at))}</span>`;
     const pct = Fmt.hitPct(f.hit);
     if (!f.aimed) {
-      return clock + `<span class="o-sub">${f.shelf === null ? "" :
-        Fmt.esc(Fmt.count(f.shelf)) + " on shelf · "}${Fmt.esc(pct)}% confidence</span>`;
+      return clock + `<span class="o-sub">${Fmt.esc(f.shelf === null
+        ? tr("{pct}% confidence", { pct })
+        : tr("{shelf} on shelf · {pct}% confidence", { shelf: Fmt.count(f.shelf), pct }))}</span>`;
     }
     const w = f.upcoming && f.upcoming.find((u) => u.wait);
     const missed = !!w && at > Date.parse(w.land_at) + 60_000;
     const tone = pct >= 85 ? "" : pct >= 70 ? "warn" : "bad";
-    const chance = pct + "% catch chance";
-    return clock + `<span class="o-sub">${missed ? "Start missed" : "Wait for restock"} · `
+    const chance = tr("{pct}% catch chance", { pct });
+    return clock + `<span class="o-sub">${Fmt.esc(missed ? tr("Start missed") : tr("Wait for restock"))} · `
       + `${tone ? `<span class="${tone}">${Fmt.esc(chance)}</span>` : Fmt.esc(chance)}</span>`;
   }
 
   function catHead(cat, c, columns) {
     const open = !folded.has(cat);
-    const stock = c.stocked ? c.stocked + " in stock" : "none in stock";
+    const stock = c.stocked ? tr("{n} in stock", { n: c.stocked }) : tr("none in stock");
     return `<tr class="o-cat${open ? "" : " is-folded"}"><td colspan="${columns}">
       <button type="button" class="o-cat-btn" data-act="fold" data-cat="${encodeURIComponent(cat)}"
         aria-expanded="${open}">
-        <span class="o-cat-name">${Fmt.esc(cat || "No category")}</span>
+        <span class="o-cat-name">${Fmt.esc(cat ? Data.typeName(cat) : tr("No category"))}</span>
         <span class="o-cat-count">${Fmt.esc(Fmt.plural(c.n, "item"))} · ${Fmt.esc(stock)}</span>
       </button></td></tr>`;
   }
@@ -8868,13 +10280,14 @@ const ViewShops = (() => {
     const reason = data.reasons[String(itemId)];
     if (!reason) return '<span class="muted">—</span>';
     if (reason.reason === "no_restock_estimate") {
-      return '<span class="muted" title="No recorded restock yet.">no restock seen</span>';
+      return `<span class="muted" title="${Fmt.esc(tr("No recorded restock yet."))}">${Fmt.esc(tr("no restock seen"))}</span>`;
     }
     if (reason.reason === "no_depletion") {
-      return '<span class="muted" title="No recorded depletion yet.">no depletion seen</span>';
+      return `<span class="muted" title="${Fmt.esc(tr("No recorded depletion yet."))}">${Fmt.esc(tr("no depletion seen"))}</span>`;
     }
     if (reason.best_at) return Fmt.bestLanding(reason);
-    return `<span class="muted" title="No landing in the next ${Fmt.esc(data.horizonHours || 24)} hours finds stock.">—</span>`;
+    const tip = tr("No landing in the next {hours} hours finds stock.", { hours: data.horizonHours || 24 });
+    return `<span class="muted" title="${Fmt.esc(tip)}">—</span>`;
   }
 
   function seenAt() {
@@ -8884,17 +10297,17 @@ const ViewShops = (() => {
   }
 
   function footer() {
-    if (liveRows()) return `<div class="o-note">Stock and prices are live from this page.</div>`;
+    if (liveRows()) return `<div class="o-note">${Fmt.esc(tr("Stock and prices are live from this page."))}</div>`;
     const seen = seenAt();
-    const src = data.shop.source ? " · via " + data.shop.source : "";
+    const src = data.shop.source ? " · " + tr("via {source}", { source: data.shop.source }) : "";
     if (seen === null) {
-      return `<div class="o-note is-warn">No stock data has been reported for this shop yet.</div>`;
+      return `<div class="o-note is-warn">${Fmt.esc(tr("No stock data has been reported for this shop yet."))}</div>`;
     }
     const age = Date.now() - seen;
     const stale = age > Fmt.STALE_SHELF_MS;
-    return `<div class="o-note${stale ? " is-warn" : ""}">Shelf checked
-      <b>${Fmt.esc(Fmt.ago(age))}</b>${Fmt.esc(src)}.
-      ${stale ? "Some stock may be gone." : ""}</div>`;
+    return `<div class="o-note${stale ? " is-warn" : ""}">${tr("Shelf checked {ago}{src}.", {
+      ago: `<b>${Fmt.esc(Fmt.ago(age))}</b>`, src: Fmt.esc(src),
+    })}${stale ? " " + Fmt.esc(tr("Some stock may be gone.")) : ""}</div>`;
   }
 
   function wireChrome(el) {
@@ -8911,7 +10324,7 @@ const ViewShops = (() => {
     if (fly) {
       fly.addEventListener("click", () => {
         if (!Page.preselect(currentCountry())) {
-          Panel.flash("Torn's destination list is not on this page.", "warn", "shops");
+          Panel.flash(tr("Torn's destination list is not on this page."), "warn", "shops");
         }
       });
     }
@@ -8965,6 +10378,9 @@ const ViewShops = (() => {
 const ViewMuseum = (() => {
   "use strict";
 
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
+
   const STORE = "museum_ref";
   const REFERENCE_MS = 24 * 3600_000;
   const COUNTS_MS = 15 * 60_000;
@@ -8994,7 +10410,7 @@ const ViewMuseum = (() => {
     const sets = (museum.museum || []).map((s) => ({
       name: s.name, points: s.points, items: (s.items || []).map(Number),
     }));
-    if (!sets.length) throw new Error("Torn sent no museum sets. Try again later.");
+    if (!sets.length) throw new Error(tr("Torn sent no museum sets. Try again later."));
     const ids = [...new Set(sets.flatMap((s) => s.items))];
     const items = {};
     for (let n = 0; n < ids.length; n += IDS_PER_CALL) {
@@ -9040,7 +10456,7 @@ const ViewMuseum = (() => {
     for (let page = 0; page < 50; page++) {
       const payload = await Torn.get("user/display", { params: { limit: 100, offset }, ttl: 0 });
       const list = payload && payload.display && payload.display.items;
-      if (!Array.isArray(list)) throw new Error("No display case in Torn's answer.");
+      if (!Array.isArray(list)) throw new Error(tr("No display case in Torn's answer."));
       for (const e of list) {
         const id = Number(e.id);
         const n = Number(e.quantity);
@@ -9120,14 +10536,15 @@ const ViewMuseum = (() => {
     const rows = t.rows.slice().sort((a, b) => (a.n ?? -1) - (b.n ?? -1)
       || String(a.item.name || "").localeCompare(String(b.item.name || "")));
 
-    const state = ready === null ? '<span class="muted">Count unknown</span>'
-      : ready > 0 ? `<span class="go">${Fmt.esc(Fmt.plural(ready, "set"))} ready · ${
-        Fmt.esc(Fmt.count(ready * set.points))} points</span>`
-        : `<span class="muted">${Fmt.esc(Fmt.plural(missing, "item"))} missing</span>`;
+    const state = ready === null ? `<span class="muted">${Fmt.esc(tr("Count unknown"))}</span>`
+      : ready > 0 ? `<span class="go">${Fmt.esc(tr("{sets} ready · {points} points", {
+        sets: Fmt.plural(ready, "set"), points: Fmt.count(ready * set.points),
+      }))}</span>`
+        : `<span class="muted">${Fmt.esc(tr("{items} missing", { items: Fmt.plural(missing, "item") }))}</span>`;
     const body = rows.map((r) => {
       const short = r.n === null || r.n === ready;
       return `<tr${short ? "" : ' class="o-spare"'}>
-        <td>${Fmt.esc(r.item.name || "Item " + r.id)}</td>
+        <td>${Fmt.esc(r.item.name || tr("Item {id}", { id: r.id }))}</td>
         <td>${where(r.item)}</td>
         <td class="num">${r.n === null ? '<span class="muted">?</span>'
           : short ? `<span class="warn">${Fmt.esc(Fmt.count(r.n))}</span>` : Fmt.esc(Fmt.count(r.n))}</td>
@@ -9138,7 +10555,9 @@ const ViewMuseum = (() => {
       openSets.has(set.name) ? " open" : ""}>
       <summary><span class="o-sect-text">
           <span class="o-sect-title">${Fmt.esc(set.name)}</span>
-          <span class="o-sect-hint">${Fmt.esc(Fmt.count(set.points))} points per set</span></span>
+          <span class="o-sect-hint">${Fmt.esc(tr("{points} points per set", {
+            points: Fmt.count(set.points),
+          }))}</span></span>
         <span class="o-mset-state">${state}</span></summary>
       <div class="o-sect-body"><table class="o-set">
         <colgroup><col><col class="o-set-where"><col class="o-set-n"></colgroup>
@@ -9149,29 +10568,30 @@ const ViewMuseum = (() => {
   function render(el) {
     if (!Torn.haveKey()) {
       el.innerHTML = `<div class="o-empty">
-        <p><b>Add your Torn API key to see your museum sets.</b></p>
-        <button type="button" class="o-btn is-primary" data-gate="settings">Add API key</button>
+        <p><b>${Fmt.esc(tr("Add your Torn API key to see your museum sets."))}</b></p>
+        <button type="button" class="o-btn is-primary" data-gate="settings">${Fmt.esc(tr("Add API key"))}</button>
       </div>`;
       Gate.wire(el);
       return;
     }
     if (!counts) {
       el.innerHTML = error ? `<div class="o-note is-warn">${Fmt.esc(error)}</div>`
-        : `<div class="o-empty">Reading your museum sets…</div>`;
+        : `<div class="o-empty">${Fmt.esc(tr("Reading your museum sets…"))}</div>`;
       return;
     }
 
     const notes = [];
     if (error) notes.push(`<div class="o-note is-warn">${Fmt.esc(error)}</div>`);
     if (!counts.displayRead) {
-      notes.push('<div class="o-note is-warn">Display case not read. Counts are inventory only.</div>');
+      notes.push(`<div class="o-note is-warn">${Fmt.esc(tr("Display case not read. Counts are inventory only."))}</div>`);
     }
     if (counts.asOf) {
-      notes.push(`<div class="o-note">Torn updates these counts once an hour. Last update ${
-        Fmt.esc(Fmt.clock(counts.asOf))}.</div>`);
+      notes.push(`<div class="o-note">${Fmt.esc(tr("Torn updates these counts once an hour. Last update {time}.", {
+        time: Fmt.clock(counts.asOf),
+      }))}</div>`);
     }
     if (!counts.sets.length) {
-      el.innerHTML = '<div class="o-empty">No museum set can be bought by flying.</div>' + notes.join("");
+      el.innerHTML = `<div class="o-empty">${Fmt.esc(tr("No museum set can be bought by flying."))}</div>` + notes.join("");
       return;
     }
 
@@ -9181,10 +10601,12 @@ const ViewMuseum = (() => {
     const points = tallies.reduce((n, t) => n + (t.ready || 0) * t.set.points, 0);
     const allOpen = tallies.every((t) => openSets.has(t.set.name));
     const head = `<div class="o-mhead">
-      <span>${sets ? `<b class="go">${Fmt.esc(Fmt.plural(sets, "set"))} ready</b> · ${
-        Fmt.esc(Fmt.count(points))} points` : '<span class="muted">No set ready yet</span>'}</span>
+      <span>${sets ? tr("{sets} · {points} points", {
+        sets: `<b class="go">${Fmt.esc(tr("{sets} ready", { sets: Fmt.plural(sets, "set") }))}</b>`,
+        points: Fmt.esc(Fmt.count(points)),
+      }) : `<span class="muted">${Fmt.esc(tr("No set ready yet"))}</span>`}</span>
       <button type="button" class="o-link" data-folds="${allOpen ? "close" : "open"}">${
-        allOpen ? "Collapse all" : "Expand all"}</button>
+        Fmt.esc(allOpen ? tr("Collapse all") : tr("Expand all"))}</button>
     </div>`;
     el.innerHTML = head + `<div class="o-sets">${tallies.map(setFold).join("")}</div>` + notes.join("");
     wire(el);
@@ -9226,6 +10648,9 @@ const ViewMuseum = (() => {
 
 const ViewWatches = (() => {
   "use strict";
+
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
 
   let rows = null;
   let loading = false;
@@ -9273,16 +10698,16 @@ const ViewWatches = (() => {
 
   function render(el) {
     if (!Oracle.haveToken()) {
-      el.innerHTML = Gate.account("get restock alerts", true);
+      el.innerHTML = Gate.account(tr("get restock alerts"), true);
       Gate.wire(el);
       return;
     }
 
-    if (loading && !rows) { el.innerHTML = `<div class="o-empty">Loading watches…</div>`; return; }
-    if (!rows && !error) { el.innerHTML = `<div class="o-empty">No data loaded.</div>`; load(); return; }
+    if (loading && !rows) { el.innerHTML = `<div class="o-empty">${Fmt.esc(tr("Loading watches…"))}</div>`; return; }
+    if (!rows && !error) { el.innerHTML = `<div class="o-empty">${Fmt.esc(tr("No data loaded."))}</div>`; load(); return; }
 
     if (Account.knownWithoutDiscord()) {
-      el.innerHTML = Gate.discord("Restock alerts")
+      el.innerHTML = Gate.discord(tr("Restock alerts"))
         + (rows && rows.list.length ? existing() : "");
       wire(el);
       return;
@@ -9291,8 +10716,7 @@ const ViewWatches = (() => {
     if (error) { el.innerHTML = `<div class="o-note is-warn">${Fmt.esc(error)}</div>` + adder(); wire(el); return; }
 
     if (!rows.list.length) {
-      el.innerHTML = `<div class="o-empty">Watch an item to get a Discord alert
-        when it restocks.</div>` + adder();
+      el.innerHTML = `<div class="o-empty">${Fmt.esc(tr("Watch an item to get a Discord alert when it restocks."))}</div>` + adder();
       wire(el);
       return;
     }
@@ -9328,20 +10752,22 @@ const ViewWatches = (() => {
       const ppm = Data.profitPerMinute(Data.margin(w.item_id, w.market_value, w.sell_price, w.cost),
         w.country, Settings.get("travel_type"), cap);
       const take = departAt && cap && w.cost
-        ? `<span class="o-sub">Take ${Fmt.esc(Fmt.money(cap * w.cost))}</span>` : "";
+        ? `<span class="o-sub">${Fmt.esc(tr("Take {cash}", { cash: Fmt.money(cap * w.cost) }))}</span>` : "";
       const board = departAt ? Fmt.board(departAt) : '<span class="muted">—</span>';
       let land;
       if (f && f.land_at) {
         land = `<span class="clock">${Fmt.esc(Fmt.clock(Date.parse(f.land_at)))}</span>`
-          + `<span class="o-sub">${f.shelf === null
-               ? Fmt.esc(Fmt.hitPct(f.hit)) + "% confidence"
-               : Fmt.esc(Fmt.count(f.shelf)) + " on shelf · " + Fmt.esc(Fmt.hitPct(f.hit)) + "% confidence"}</span>`;
+          + `<span class="o-sub">${Fmt.esc(f.shelf === null
+               ? tr("{pct}% confidence", { pct: Fmt.hitPct(f.hit) })
+               : tr("{shelf} on shelf · {pct}% confidence", {
+                 shelf: Fmt.count(f.shelf), pct: Fmt.hitPct(f.hit),
+               }))}</span>`;
       } else if (reason && reason.best_at) {
         land = Fmt.bestLanding(reason);
       } else if (reason && reason.reason === "no_restock_estimate") {
-        land = '<span class="muted" title="No recorded restock yet.">no restock seen</span>';
+        land = `<span class="muted" title="${Fmt.esc(tr("No recorded restock yet."))}">${Fmt.esc(tr("no restock seen"))}</span>`;
       } else if (reason && reason.reason === "no_depletion") {
-        land = '<span class="muted" title="No recorded depletion yet.">no depletion seen</span>';
+        land = `<span class="muted" title="${Fmt.esc(tr("No recorded depletion yet."))}">${Fmt.esc(tr("no depletion seen"))}</span>`;
       } else {
         land = '<span class="muted">—</span>';
       }
@@ -9358,17 +10784,16 @@ const ViewWatches = (() => {
         <td class="num">${board}${take}</td>
         <td class="num">${land}</td>
         <td class="num"><button type="button" class="o-icon" data-act="remove"
-              data-id="${w.id}" title="Stop watching">&times;</button></td>
+              data-id="${w.id}" title="${Fmt.esc(tr("Stop watching"))}">&times;</button></td>
       </tr>`;
     });
 
     return `<div class="o-scroll"><table>
-      <thead><tr><th>Item</th><th class="num">Stock</th>
-        <th class="num" title="When the shelf is expected to restock">Restock</th>
-        <th class="num o-col-extra" title="Profit per minute of flight time">Profit/min</th>
-        <th class="num" title="When to leave Torn">Board</th>
-        <th class="num"
-            title="When to land abroad">Land</th>
+      <thead><tr><th>${Fmt.esc(tr("Item"))}</th><th class="num">${Fmt.esc(tr("Stock"))}</th>
+        <th class="num" title="${Fmt.esc(tr("When the shelf is expected to restock"))}">${Fmt.esc(tr("Restock"))}</th>
+        <th class="num o-col-extra" title="${Fmt.esc(tr("Profit per minute of flight time"))}">${Fmt.esc(tr("Profit/min"))}</th>
+        <th class="num" title="${Fmt.esc(tr("When to leave Torn"))}">${Fmt.esc(tr("Board"))}</th>
+        <th class="num" title="${Fmt.esc(tr("When to land abroad"))}">${Fmt.esc(tr("Land"))}</th>
         <th></th></tr></thead>
       <tbody>${body.join("")}</tbody></table></div>`;
   }
@@ -9376,40 +10801,40 @@ const ViewWatches = (() => {
   function adder() {
     if (!adding) {
       return `<div class="o-acts">
-        <button type="button" class="o-btn is-primary" data-act="add">Watch an item</button>
+        <button type="button" class="o-btn is-primary" data-act="add">${Fmt.esc(tr("Watch an item"))}</button>
       </div>`;
     }
     const countries = Data.list().map((c) =>
       `<option value="${c.code}"${c.code === form.country ? " selected" : ""}
-        >${Fmt.esc(c.name)}</option>`).join("");
+        >${Fmt.esc(Data.name(c.code))}</option>`).join("");
     return `<div class="o-group" style="margin-top:10px">
-      <h4>New watch</h4>
+      <h4>${Fmt.esc(tr("New watch"))}</h4>
       <div class="o-field">
-        <span class="o-field-label">Country</span>
+        <span class="o-field-label">${Fmt.esc(tr("Country"))}</span>
         <select data-field="country">${countries}</select>
       </div>
       <div class="o-field">
-        <span class="o-field-label">Item</span>
+        <span class="o-field-label">${Fmt.esc(tr("Item"))}</span>
         <select data-field="item">${itemOptions()}</select>
       </div>
       <div class="o-field">
-        <span class="o-field-label">Tell me when</span>
+        <span class="o-field-label">${Fmt.esc(tr("Tell me when"))}</span>
         <span>
-          <label><input type="checkbox" data-field="on_restock"${form.onRestock ? " checked" : ""}> it restocks</label>
-          <label style="margin-left:8px"><input type="checkbox" data-field="on_soldout"${form.onSoldout ? " checked" : ""}> it sells out</label>
+          <label><input type="checkbox" data-field="on_restock"${form.onRestock ? " checked" : ""}> ${Fmt.esc(tr("it restocks"))}</label>
+          <label style="margin-left:8px"><input type="checkbox" data-field="on_soldout"${form.onSoldout ? " checked" : ""}> ${Fmt.esc(tr("it sells out"))}</label>
         </span>
       </div>
       <div class="o-acts">
-        <button type="button" class="o-btn is-primary" data-act="save">Add</button>
-        <button type="button" class="o-btn" data-act="cancel">Cancel</button>
+        <button type="button" class="o-btn is-primary" data-act="save">${Fmt.esc(tr("Add"))}</button>
+        <button type="button" class="o-btn" data-act="cancel">${Fmt.esc(tr("Cancel"))}</button>
       </div>
     </div>`;
   }
 
   function itemOptions() {
-    if (shelf.loading) return `<option value="">Reading the shelf…</option>`;
-    if (shelf.error) return `<option value="">Could not read the shelf</option>`;
-    if (!shelf.items || !shelf.items.length) return `<option value="">Nothing on this shelf</option>`;
+    if (shelf.loading) return `<option value="">${Fmt.esc(tr("Reading the shelf…"))}</option>`;
+    if (shelf.error) return `<option value="">${Fmt.esc(tr("Could not read the shelf"))}</option>`;
+    if (!shelf.items || !shelf.items.length) return `<option value="">${Fmt.esc(tr("Nothing on this shelf"))}</option>`;
     return shelf.items.map((i) =>
       `<option value="${i.item_id}"${String(i.item_id) === String(form.itemId) ? " selected" : ""}
         >${Fmt.esc(i.name)}</option>`).join("");
@@ -9494,6 +10919,9 @@ const ViewWatches = (() => {
 const ViewItems = (() => {
   "use strict";
 
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
+
   const LISTINGS = 5;
 
   let query = "";
@@ -9551,7 +10979,7 @@ const ViewItems = (() => {
     try {
       const list = await ensureCatalogue();
       const entry = findEntry(list, q);
-      if (!entry) throw new Error("Item not found.");
+      if (!entry) throw new Error(tr("Item not found."));
 
       const [mkt, stock, bazaar] = await Promise.allSettled([
         Torn.itemMarket(entry.id, LISTINGS),
@@ -9582,25 +11010,25 @@ const ViewItems = (() => {
   function render(el) {
     if (!Torn.haveKey()) {
       el.innerHTML = `<div class="o-empty">
-        <p style="margin:0 0 8px"><b>Add your Torn API key to look up items.</b></p>
-        <p style="margin:0 0 12px;font-size:11px">Item names, market values, and listings are read directly from Torn with your key.</p>
-        <button type="button" class="o-btn is-primary" data-gate="settings">Add API key</button>
+        <p style="margin:0 0 8px"><b>${Fmt.esc(tr("Add your Torn API key to look up items."))}</b></p>
+        <p style="margin:0 0 12px;font-size:11px">${Fmt.esc(tr("Item names, market values, and listings are read directly from Torn with your key."))}</p>
+        <button type="button" class="o-btn is-primary" data-gate="settings">${Fmt.esc(tr("Add API key"))}</button>
       </div>`;
       Gate.wire(el);
       return;
     }
 
     const head = `<div class="o-acts" style="margin-top:0">
-      <input type="text" data-act="query" class="o-grow" placeholder="Item name or id"
+      <input type="text" data-act="query" class="o-grow" placeholder="${Fmt.esc(tr("Item name or id"))}"
              value="${Fmt.esc(query)}">
-      <button type="button" class="o-btn is-primary" data-act="go">Search</button>
+      <button type="button" class="o-btn is-primary" data-act="go">${Fmt.esc(tr("Search"))}</button>
     </div>`;
 
     let body = "";
-    if (loading) body = `<div class="o-empty">Searching…</div>`;
+    if (loading) body = `<div class="o-empty">${Fmt.esc(tr("Searching…"))}</div>`;
     else if (error) body = `<div class="o-note is-warn">${Fmt.esc(error)}</div>`;
     else if (result) body = itemCard(result) + shelves(result) + listings(result);
-    else body = `<div class="o-empty">Search for an item to see its cheapest listings in Torn and its foreign stock.</div>`;
+    else body = `<div class="o-empty">${Fmt.esc(tr("Search for an item to see its cheapest listings in Torn and its foreign stock."))}</div>`;
 
     el.innerHTML = head + body;
     wire(el);
@@ -9613,7 +11041,7 @@ const ViewItems = (() => {
     const name = it.name || r.entry.name;
     const mv = it.value && it.value.market_price;
     const sell = Data.playerSell(id, mv);
-    return `<div class="o-field"><span class="o-field-label">Your sell price</span>
+    return `<div class="o-field"><span class="o-field-label">${Fmt.esc(tr("Your sell price"))}</span>
         <span>${PriceUI.hit("items", id, name, mv,
           `<span class="money">${Fmt.esc(Fmt.price(sell))}</span>`)}</span></div>
       ${PriceUI.editor("items", id, name, mv)}`;
@@ -9623,29 +11051,29 @@ const ViewItems = (() => {
     const it = r.entry.item || {};
     return `<div class="o-group">
       <h4>${Fmt.esc(it.name || r.entry.name)}</h4>
-      <div class="o-field"><span class="o-field-label">Type</span>
-        <span>${Fmt.esc(it.type || "—")}</span></div>
-      <div class="o-field"><span class="o-field-label">Market value</span>
+      <div class="o-field"><span class="o-field-label">${Fmt.esc(tr("Type"))}</span>
+        <span>${Fmt.esc(it.type ? Data.typeName(it.type) : "—")}</span></div>
+      <div class="o-field"><span class="o-field-label">${Fmt.esc(tr("Market value"))}</span>
         <span class="money">${Fmt.esc(Fmt.price(it.value && it.value.market_price))}</span></div>
       ${sellField(r)}
-      <div class="o-field"><span class="o-field-label">Circulation</span>
+      <div class="o-field"><span class="o-field-label">${Fmt.esc(tr("Circulation"))}</span>
         <span>${Fmt.esc(Fmt.count(it.circulation))}</span></div>
     </div>`;
   }
 
   function shelves(r) {
     if (!Oracle.haveToken()) {
-      return `<div class="o-group"><h4>Foreign shops</h4>
-        <div class="o-note">Sign in with a free account in Settings to see foreign shops.</div></div>`;
+      return `<div class="o-group"><h4>${Fmt.esc(tr("Foreign shops"))}</h4>
+        <div class="o-note">${Fmt.esc(tr("Sign in with a free account in Settings to see foreign shops."))}</div></div>`;
     }
     if (r.stockError) {
-      return `<div class="o-group"><h4>Foreign shops</h4>
+      return `<div class="o-group"><h4>${Fmt.esc(tr("Foreign shops"))}</h4>
         <div class="o-note is-warn">${Fmt.esc(r.stockError)}</div></div>`;
     }
     const list = (r.stock && r.stock.shelves) || [];
     if (!list.length) {
-      return `<div class="o-group"><h4>Foreign shops</h4>
-        <div class="o-note">No foreign shop carries this item.</div></div>`;
+      return `<div class="o-group"><h4>${Fmt.esc(tr("Foreign shops"))}</h4>
+        <div class="o-note">${Fmt.esc(tr("No foreign shop carries this item."))}</div></div>`;
     }
 
     const value = (r.entry.item && r.entry.item.value) || {};
@@ -9672,7 +11100,7 @@ const ViewItems = (() => {
       const flight = Data.flightMinutes(s.country, travel);
       return `<tr>
         <td>${Flags.place(s.country)}
-          <span class="o-sub">${flight ? Fmt.esc(flight + " min each way") : ""}</span></td>
+          <span class="o-sub">${flight ? Fmt.esc(tr("{m} min each way", { m: flight })) : ""}</span></td>
         <td class="num">${qty > 0
             ? `<span class="go">${Fmt.esc(Fmt.count(qty))}</span>`
             : '<span class="muted">0</span>'}</td>
@@ -9688,15 +11116,16 @@ const ViewItems = (() => {
       return at && (oldest === null || at < oldest) ? at : oldest;
     }, null);
 
-    return `<div class="o-group"><h4>Foreign shops</h4>
+    return `<div class="o-group"><h4>${Fmt.esc(tr("Foreign shops"))}</h4>
       <div class="o-scroll"><table>
-        <thead><tr><th>Country</th><th class="num">Stock</th>
-          <th class="num o-col-mid">Price</th>
-          <th class="num" title="Round trip profit per minute of flight">Profit/min</th>
-          <th class="num" title="Expected restock time">Restock</th></tr></thead>
+        <thead><tr><th>${Fmt.esc(tr("Country"))}</th><th class="num">${Fmt.esc(tr("Stock"))}</th>
+          <th class="num o-col-mid">${Fmt.esc(tr("Price"))}</th>
+          <th class="num" title="${Fmt.esc(tr("Round trip profit per minute of flight"))}">${Fmt.esc(tr("Profit/min"))}</th>
+          <th class="num" title="${Fmt.esc(tr("Expected restock time"))}">${Fmt.esc(tr("Restock"))}</th></tr></thead>
         <tbody>${rows.join("")}</tbody></table></div>
-      ${seen ? `<div class="o-note">Oldest reading:
-        <b>${Fmt.esc(Fmt.ago(Date.now() - seen))}</b>.</div>` : ""}
+      ${seen ? `<div class="o-note">${tr("Oldest reading: {ago}.", {
+        ago: `<b>${Fmt.esc(Fmt.ago(Date.now() - seen))}</b>`,
+      })}</div>` : ""}
     </div>`;
   }
 
@@ -9710,32 +11139,33 @@ const ViewItems = (() => {
     const cells = (first, price, qty) => `<tr><td>${first}</td>
       <td class="num money">${Fmt.esc(Fmt.price(price))}</td>
       <td class="num">${Fmt.esc(Fmt.count(qty))}</td></tr>`;
-    const cols = (first) => `<th>${first}</th><th class="num">Price</th><th class="num">Amount</th>`;
+    const cols = (first) => `<th>${Fmt.esc(first)}</th><th class="num">${Fmt.esc(tr("Price"))}</th>`
+      + `<th class="num">${Fmt.esc(tr("Amount"))}</th>`;
 
     let bazaars;
     if (!r.bazaar) {
-      bazaars = `<div class="o-note is-warn">Bazaar listings are not available right now.</div>`;
+      bazaars = `<div class="o-note is-warn">${Fmt.esc(tr("Bazaar listings are not available right now."))}</div>`;
     } else if (!r.bazaar.length) {
-      bazaars = `<div class="o-note">No bazaar lists this item.</div>`;
+      bazaars = `<div class="o-note">${Fmt.esc(tr("No bazaar lists this item."))}</div>`;
     } else {
-      bazaars = table(cols("Seller"), r.bazaar.slice(0, LISTINGS).map((l) => cells(
+      bazaars = table(cols(tr("Seller")), r.bazaar.slice(0, LISTINGS).map((l) => cells(
         l.player_id
           ? out("https://www.torn.com/bazaar.php?userId=" + Number(l.player_id),
-                Fmt.esc(l.player_name || "Player " + l.player_id))
-          : Fmt.esc(l.player_name || "Unknown"),
+                Fmt.esc(l.player_name || tr("Player {id}", { id: l.player_id })))
+          : Fmt.esc(l.player_name || tr("Unknown")),
         l.price, l.quantity)));
     }
 
     const market = ((r.market && (r.market.itemmarket || r.market)) || {}).listings || [];
     const list = Array.isArray(market) ? market.slice(0, LISTINGS) : [];
     const marketRows = list.length
-      ? table(cols("Listing"), list.map((l, n) => cells("#" + (n + 1), l.price, l.amount || l.quantity || 1)))
-      : `<div class="o-note">${r.market ? "No item market listings." : "The item market could not be read."}</div>`;
+      ? table(cols(tr("Listing")), list.map((l, n) => cells("#" + (n + 1), l.price, l.amount || l.quantity || 1)))
+      : `<div class="o-note">${Fmt.esc(r.market ? tr("No item market listings.") : tr("The item market could not be read."))}</div>`;
     const marketLink = out(
-      "https://www.torn.com/page.php?sid=ItemMarket#/market/view=search&itemID=" + id, "Open");
+      "https://www.torn.com/page.php?sid=ItemMarket#/market/view=search&itemID=" + id, Fmt.esc(tr("Open")));
 
-    return `<div class="o-group"><h4>Cheapest in bazaars</h4>${bazaars}</div>
-      <div class="o-group"><h4>Cheapest on the item market ${marketLink}</h4>${marketRows}</div>`;
+    return `<div class="o-group"><h4>${Fmt.esc(tr("Cheapest in bazaars"))}</h4>${bazaars}</div>
+      <div class="o-group"><h4>${Fmt.esc(tr("Cheapest on the item market"))} ${marketLink}</h4>${marketRows}</div>`;
   }
 
   function wire(el) {
@@ -9762,13 +11192,17 @@ const ViewItems = (() => {
 const ViewSettings = (() => {
   "use strict";
 
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
+  const loc = () => (typeof I18n !== "undefined" ? I18n.locale() : []);
+
   const SECTIONS = {
     account: ["Account", "Torn key, Torn Oracle account, Discord"],
     configs: ["Travel configs", "Travel method, suitcase, timing, selling"],
     landing: ["Landing", "Landing time, confidence, stock left"],
     filters: ["Travel filters", "Countries, categories, items, price, profit"],
     alerts: ["Alerts", "Browser and Discord"],
-    options: ["Options", "Minimal view, clock, stock sharing, trip history, presets"],
+    options: ["Options", "Language, minimal view, clock, stock sharing, trip history, presets"],
   };
 
   let openSections = null;
@@ -9807,7 +11241,9 @@ const ViewSettings = (() => {
   }
 
   function groupBlock(group) {
-    const [title, hint] = SECTIONS[group] || [group, ""];
+    const [rawTitle, rawHint] = SECTIONS[group] || [group, ""];
+    const title = tr(rawTitle);
+    const hint = rawHint ? tr(rawHint) : "";
     if (group === "account") return section(group, title, hint, accountRows());
     const rows = Settings.SCHEMA
       .filter((r) => r.group === group && !r.hidden && (!r.showIf || r.showIf()))
@@ -9842,39 +11278,40 @@ const ViewSettings = (() => {
   function field(r) {
     const cls = r.kind === "codes" || r.kind === "types" || r.kind === "picks" ? "is-stack"
       : r.kind === "choice" ? "is-wrap" : "";
-    const help = typeof r.help === "function" ? r.help() : r.help;
+    const help = typeof r.help === "function" ? r.help() : r.help ? tr(r.help) : "";
     const warn = r.warn ? r.warn() : "";
-    return row(Fmt.esc(r.label), help ? Fmt.esc(help) : "", control(r), cls, r.name, warn && Fmt.esc(warn));
+    return row(Fmt.esc(tr(r.label)), help ? Fmt.esc(help) : "", control(r), cls, r.name, warn && Fmt.esc(warn));
   }
 
   function control(r) {
     const v = Settings.get(r.name);
+    const label = tr(r.label);
     switch (r.kind) {
       case "bool":
         return `<label class="o-switch"><input type="checkbox" role="switch"
-          data-set="${r.name}" aria-label="${Fmt.esc(r.label)}"${v ? " checked" : ""}><i></i></label>`;
+          data-set="${r.name}" aria-label="${Fmt.esc(label)}"${v ? " checked" : ""}><i></i></label>`;
       case "int":
       case "number": {
         if (r.unit === "$") {
           return `<span class="o-unit">$<input type="text" inputmode="numeric" class="o-money"
             data-set="${r.name}" value="${Fmt.esc(Number(v).toLocaleString("en-US"))}"
-            aria-label="${Fmt.esc(r.label)}"></span>`;
+            aria-label="${Fmt.esc(label)}"></span>`;
         }
         const auto = r.auto && Settings.get("follow_page");
         const locked = auto && Settings.get(r.auto);
         const input = `<input type="number" data-set="${r.name}" value="${Fmt.esc(v)}"
-          aria-label="${Fmt.esc(r.label)}"
+          aria-label="${Fmt.esc(label)}"
           ${r.min !== undefined ? `min="${r.min}"` : ""}
           ${r.max !== undefined ? `max="${r.max}"` : ""}
           ${r.step ? `step="${r.step}"` : ""}${locked ? " disabled" : ""}>`;
         const pre = r.unit === "$" ? "$" : "";
-        const post = r.unit && r.unit !== "$" ? r.unit : "";
+        const post = r.unit && r.unit !== "$" ? tr(r.unit) : "";
         const box = auto ? `<label class="o-auto"><input type="checkbox" data-set="${r.auto}"
-          ${locked ? " checked" : ""}>Automatic</label>` : "";
+          ${locked ? " checked" : ""}>${Fmt.esc(tr("Automatic"))}</label>` : "";
         return `${box}<span class="o-unit">${pre}${input}${post}</span>`;
       }
       case "choice":
-        return `<select data-set="${r.name}" aria-label="${Fmt.esc(r.label)}">${r.choices().map(([val, lab]) =>
+        return `<select data-set="${r.name}" aria-label="${Fmt.esc(label)}">${r.choices().map(([val, lab]) =>
           `<option value="${Fmt.esc(val)}"${val === v ? " selected" : ""}>${Fmt.esc(lab)}</option>`
         ).join("")}</select>`;
       case "codes":
@@ -9885,7 +11322,7 @@ const ViewSettings = (() => {
       case "types":
         return `<span class="o-chips">${Data.ITEM_TYPES.map((t) =>
           `<button type="button" class="o-chip${v.includes(t) ? " is-on" : ""}"
-                   data-toggle="${r.name}" data-value="${Fmt.esc(t)}">${Fmt.esc(t)}</button>`
+                   data-toggle="${r.name}" data-value="${Fmt.esc(t)}">${Fmt.esc(Data.typeName(t))}</button>`
         ).join("")}</span>`;
       case "picks":
         return picker(v);
@@ -9918,30 +11355,35 @@ const ViewSettings = (() => {
   }
 
   function picker(picks) {
-    if (!Torn.haveKey()) return '<span class="o-note">Add your Torn API key to pick items.</span>';
+    if (!Torn.haveKey()) return `<span class="o-note">${Fmt.esc(tr("Add your Torn API key to pick items."))}</span>`;
     if (catalogueError) {
       return `<span class="o-note is-warn">${Fmt.esc(catalogueError)}
-        <button type="button" class="o-link" data-act="picks-retry">Try again</button></span>`;
+        <button type="button" class="o-link" data-act="picks-retry">${Fmt.esc(tr("Try again"))}</button></span>`;
     }
-    if (!catalogue) return '<span class="o-note">Loading items…</span>';
+    if (!catalogue) return `<span class="o-note">${Fmt.esc(tr("Loading items…"))}</span>`;
     const chosen = Settings.get("item_types");
     const types = Object.keys(catalogue)
       .filter((t) => !chosen.length || chosen.includes(t))
       .sort();
-    if (!types.length) return '<span class="o-note">No items sold abroad in these categories.</span>';
+    if (!types.length) {
+      return `<span class="o-note">${Fmt.esc(tr("No items sold abroad in these categories."))}</span>`;
+    }
     return `<span class="o-picks">${types.map((type) => {
       const items = catalogue[type];
       const on = picks[type] || [];
-      const state = on.length ? `${on.length} of ${items.length} picked` : "All items";
+      const typeLabel = Data.typeName(type);
+      const state = on.length
+        ? tr("{picked} of {total} picked", { picked: on.length, total: items.length })
+        : tr("All items");
       return `<details class="o-pick" data-pick="${Fmt.esc(type)}"${openPicks.has(type) ? " open" : ""}>
-        <summary><span>${Fmt.esc(type)}</span>
-          <span class="o-pick-state${on.length ? " is-on" : ""}">${state}</span></summary>
+        <summary><span>${Fmt.esc(typeLabel)}</span>
+          <span class="o-pick-state${on.length ? " is-on" : ""}">${Fmt.esc(state)}</span></summary>
         <span class="o-chips">${items.map((it) =>
           `<button type="button" class="o-chip${on.includes(it.id) ? " is-on" : ""}"
                    data-pick-type="${Fmt.esc(type)}" data-pick-id="${it.id}">${Fmt.esc(it.name)}</button>`
         ).join("")}</span>
-        ${on.length ? `<button type="button" class="o-link" data-pick-clear="${Fmt.esc(type)}">Plan all ${
-          Fmt.esc(type)} items</button>` : ""}
+        ${on.length ? `<button type="button" class="o-link" data-pick-clear="${Fmt.esc(type)}">${
+          Fmt.esc(tr("Plan all {type} items", { type: typeLabel }))}</button>` : ""}
       </details>`;
     }).join("")}</span>`;
   }
@@ -9954,20 +11396,21 @@ const ViewSettings = (() => {
   }
 
   function shareRows() {
+    const help = tr("Copy your travel configs, travel filters and Assist settings, or paste "
+      + "someone else's. Your key, account, alerts, travel method, suitcase size and company slots are "
+      + "not included.");
     return `
       <div class="o-row is-stack">
         <span class="o-row-text">
-          <span class="o-row-label">Share settings</span>
-          <span class="o-row-help">Copy your travel configs, travel filters and Assist settings, or paste
-            someone else's. Your key, account, alerts, travel method, suitcase size and company slots are
-            not included.</span>
+          <span class="o-row-label">${Fmt.esc(tr("Share settings"))}</span>
+          <span class="o-row-help">${Fmt.esc(help)}</span>
         </span>
         <textarea class="o-share" data-share rows="6" spellcheck="false"
-          placeholder="Paste settings here to import them"
-          aria-label="Shared settings">${Fmt.esc(shareText)}</textarea>
+          placeholder="${Fmt.esc(tr("Paste settings here to import them"))}"
+          aria-label="${Fmt.esc(tr("Shared settings"))}">${Fmt.esc(shareText)}</textarea>
         <span class="o-acts" style="margin:0">
-          <button type="button" class="o-btn" data-act="share-export">Copy my settings</button>
-          <button type="button" class="o-btn" data-act="share-import">Import</button>
+          <button type="button" class="o-btn" data-act="share-export">${Fmt.esc(tr("Copy my settings"))}</button>
+          <button type="button" class="o-btn" data-act="share-import">${Fmt.esc(tr("Import"))}</button>
         </span>
       </div>`;
   }
@@ -9994,27 +11437,28 @@ const ViewSettings = (() => {
         <span class="o-row-text"><span class="o-row-label"${here ? ' style="color: var(--o-accent)"' : ""}>${
           here ? "● " : ""}${Fmt.esc(name)}</span>${state}</span>
         <span class="o-row-ctl">
-          <button type="button" class="o-btn" data-act="preset-load" data-name="${Fmt.esc(name)}"${off}>Load</button>
-          <button type="button" class="o-btn" data-act="preset-save" data-name="${Fmt.esc(name)}"${offUpdate}>Update</button>
-          <button type="button" class="o-btn" data-act="preset-rename" data-name="${Fmt.esc(name)}">Rename</button>
-          <button type="button" class="o-btn" data-act="preset-delete" data-name="${Fmt.esc(name)}">Delete</button>
+          <button type="button" class="o-btn" data-act="preset-load" data-name="${Fmt.esc(name)}"${off}>${Fmt.esc(tr("Load"))}</button>
+          <button type="button" class="o-btn" data-act="preset-save" data-name="${Fmt.esc(name)}"${offUpdate}>${Fmt.esc(tr("Update"))}</button>
+          <button type="button" class="o-btn" data-act="preset-rename" data-name="${Fmt.esc(name)}">${Fmt.esc(tr("Rename"))}</button>
+          <button type="button" class="o-btn" data-act="preset-delete" data-name="${Fmt.esc(name)}">${Fmt.esc(tr("Delete"))}</button>
         </span>
       </div>`;
     }).join("");
   }
 
   function presetRows() {
+    const help = tr("Save your travel configs, travel filters and Assist tab under a name and "
+      + "switch between them. Your presets follow you to your other devices.");
     return `
       <div class="o-row is-stack">
         <span class="o-row-text">
-          <span class="o-row-label">Presets</span>
-          <span class="o-row-help">Save your travel configs, travel filters and Assist tab under a name and
-            switch between them. Your presets follow you to your other devices.</span>
+          <span class="o-row-label">${Fmt.esc(tr("Presets"))}</span>
+          <span class="o-row-help">${Fmt.esc(help)}</span>
         </span>
         <div class="o-keyform">
           <input type="text" data-preset maxlength="${Settings.MAX_PRESET_NAME}"
-                 placeholder="Preset name" aria-label="Preset name">
-          <button type="button" class="o-btn" data-act="preset-save">Save</button>
+                 placeholder="${Fmt.esc(tr("Preset name"))}" aria-label="${Fmt.esc(tr("Preset name"))}">
+          <button type="button" class="o-btn" data-act="preset-save">${Fmt.esc(tr("Save"))}</button>
         </div>
       </div><div data-fork-presets>${presetList()}</div>`;
   }
@@ -10029,106 +11473,117 @@ const ViewSettings = (() => {
     const out = [];
 
     if (!haveKey || editingKey) {
+      const keyHelp = tr("A Limited key is enough. It stays in this browser and is sent only to Torn. "
+        + "Creating an account sends it to Torn Oracle once to check it. Torn Oracle does not store it.");
       out.push(`<div class="o-row is-stack">
         <span class="o-row-text">
-          <span class="o-row-label">${dot()} Torn API key</span>
-          <span class="o-row-help o-keep">A Limited key is enough. It stays in this browser and
-            is sent only to Torn. Creating an account sends it to Torn Oracle once to
-            check it. Torn Oracle does not store it.</span>
+          <span class="o-row-label">${dot()} ${Fmt.esc(tr("Torn API key"))}</span>
+          <span class="o-row-help o-keep">${Fmt.esc(keyHelp)}</span>
         </span>
         <span class="o-keyform">
-          <input type="password" data-secret="torn_key" placeholder="Paste your key"
-                 autocomplete="off" spellcheck="false" aria-label="Torn API key">
-          <button type="button" class="o-btn is-primary" data-act="save-key">Save</button>
-          ${haveKey ? '<button type="button" class="o-btn" data-act="cancel-key">Cancel</button>' : ""}
+          <input type="password" data-secret="torn_key" placeholder="${Fmt.esc(tr("Paste your key"))}"
+                 autocomplete="off" spellcheck="false" aria-label="${Fmt.esc(tr("Torn API key"))}">
+          <button type="button" class="o-btn is-primary" data-act="save-key">${Fmt.esc(tr("Save"))}</button>
+          ${haveKey ? `<button type="button" class="o-btn" data-act="cancel-key">${Fmt.esc(tr("Cancel"))}</button>` : ""}
         </span>
       </div>`);
     } else {
-      out.push(row(dot("go") + " Torn API key", "Saved in this browser.",
-        `<button type="button" class="o-link" data-act="edit-key">Change</button>
-         <button type="button" class="o-link" data-act="remove-key">Remove</button>`));
+      out.push(row(dot("go") + " " + Fmt.esc(tr("Torn API key")), Fmt.esc(tr("Saved in this browser.")),
+        `<button type="button" class="o-link" data-act="edit-key">${Fmt.esc(tr("Change"))}</button>
+         <button type="button" class="o-link" data-act="remove-key">${Fmt.esc(tr("Remove"))}</button>`));
       const logs = Torn.logsKnown();
       if (logs === null) Torn.logAccess().then(() => Panel.refresh("settings")).catch(() => {});
-      out.push(row((logs ? dot("go") : noDot) + " Torn travel logs", logs
-        ? "Your runs are recorded from Torn's log of what you bought abroad."
-        : `Lets Torn Oracle record exactly what you buy abroad and what you pay.
-           <a href="${Torn.LOG_KEY_URL}" target="_blank" rel="noopener">Make a key with log access</a>
-           and save it as your Torn API key.`,
-        logs === null ? '<span class="o-state muted">Checking</span>'
-          : `<span class="o-state${logs ? " go" : " muted"}">${logs ? "On" : "Off"}</span>`, "is-wrap"));
+      const logLink = `<a href="${Torn.LOG_KEY_URL}" target="_blank" rel="noopener">${
+        Fmt.esc(tr("Make a key with log access"))}</a>`;
+      out.push(row((logs ? dot("go") : noDot) + " " + Fmt.esc(tr("Torn travel logs")), logs
+        ? Fmt.esc(tr("Your runs are recorded from Torn's log of what you bought abroad."))
+        : tr("Lets Torn Oracle record exactly what you buy abroad and what you pay. {link} "
+          + "and save it as your Torn API key.", { link: logLink }),
+        logs === null ? `<span class="o-state muted">${Fmt.esc(tr("Checking"))}</span>`
+          : `<span class="o-state${logs ? " go" : " muted"}">${Fmt.esc(logs ? tr("On") : tr("Off"))}</span>`, "is-wrap"));
     }
 
     if (haveToken) {
-      out.push(row(dot("go") + " Torn Oracle account",
-        acct.tornName ? "Signed in as <b>" + Fmt.esc(acct.tornName) + "</b>." : "Signed in.",
-        `<button type="button" class="o-link" data-act="sign-out">Sign out</button>`));
+      out.push(row(dot("go") + " " + Fmt.esc(tr("Torn Oracle account")),
+        acct.tornName
+          ? tr("Signed in as {name}.", { name: `<b>${Fmt.esc(acct.tornName)}</b>` })
+          : Fmt.esc(tr("Signed in.")),
+        `<button type="button" class="o-link" data-act="sign-out">${Fmt.esc(tr("Sign out"))}</button>`));
     } else if (editingToken) {
       out.push(`<div class="o-row is-stack">
         <span class="o-row-text">
-          <span class="o-row-label">${dot()} Torn Oracle token</span>
-          <span class="o-row-help">From <b>/token new</b> on ${Fmt.discord()}.</span>
+          <span class="o-row-label">${dot()} ${Fmt.esc(tr("Torn Oracle token"))}</span>
+          <span class="o-row-help">${tr("From {cmd} on {discord}.", {
+            cmd: "<b>/token new</b>", discord: Fmt.discord(),
+          })}</span>
         </span>
         <span class="o-keyform">
-          <input type="password" data-secret="oracle_token" placeholder="Paste your token"
-                 autocomplete="off" spellcheck="false" aria-label="Torn Oracle token">
-          <button type="button" class="o-btn is-primary" data-act="save-token">Save</button>
-          <button type="button" class="o-btn" data-act="cancel-token">Cancel</button>
+          <input type="password" data-secret="oracle_token" placeholder="${Fmt.esc(tr("Paste your token"))}"
+                 autocomplete="off" spellcheck="false" aria-label="${Fmt.esc(tr("Torn Oracle token"))}">
+          <button type="button" class="o-btn is-primary" data-act="save-token">${Fmt.esc(tr("Save"))}</button>
+          <button type="button" class="o-btn" data-act="cancel-token">${Fmt.esc(tr("Cancel"))}</button>
         </span>
       </div>`);
     } else {
       const create = haveKey
         ? `<button type="button" class="o-btn is-primary" data-act="signup" ${busy ? "disabled" : ""}>
-             ${evictOldest ? "Replace oldest sign-in" : "Create free account"}</button>`
-        : '<span class="o-state muted">Add your key first</span>';
-      out.push(row(dot() + " Torn Oracle account",
-        "Needed for shops, forecasts and plans. "
-        + '<button type="button" class="o-link" data-act="edit-token">I have a token</button>',
+             ${Fmt.esc(evictOldest ? tr("Replace oldest sign-in") : tr("Create free account"))}</button>`
+        : `<span class="o-state muted">${Fmt.esc(tr("Add your key first"))}</span>`;
+      out.push(row(dot() + " " + Fmt.esc(tr("Torn Oracle account")),
+        Fmt.esc(tr("Needed for shops, forecasts and plans.")) + " "
+        + `<button type="button" class="o-link" data-act="edit-token">${Fmt.esc(tr("I have a token"))}</button>`,
         create, "is-wrap"));
     }
 
     if (haveToken && acct.known) {
       out.push(acct.discordLinked
-        ? row(dot("go") + " Discord", "Linked. Alerts and your plan can reach you there.", "")
+        ? row(dot("go") + " Discord", Fmt.esc(tr("Linked. Alerts and your plan can reach you there.")), "")
         : row(dot("warn") + " Discord",
-          "Not linked. Run <b>/register</b> on " + Fmt.discord() + " with your Torn key.", ""));
+          tr("Not linked. Run {cmd} on {discord} with your Torn key.", {
+            cmd: "<b>/register</b>", discord: Fmt.discord(),
+          }), ""));
     }
 
     if (haveToken) {
       const sync = SettingsSync.state();
       out.push(sync.lastError
-        ? row(dot("warn") + " Settings", Fmt.esc(sync.lastError),
-          '<span class="o-state warn">Not synced</span>')
+        ? row(dot("warn") + " " + Fmt.esc(tr("Settings")), Fmt.esc(sync.lastError),
+          `<span class="o-state warn">${Fmt.esc(tr("Not synced"))}</span>`)
         : sync.pulledAt
-          ? row(dot("go") + " Settings", "Shared with Discord /settings.",
-            '<span class="o-state muted">Synced</span>')
-          : row(dot() + " Settings", "", '<span class="o-state muted">Checking</span>'));
+          ? row(dot("go") + " " + Fmt.esc(tr("Settings")), Fmt.esc(tr("Shared with Discord /settings.")),
+            `<span class="o-state muted">${Fmt.esc(tr("Synced"))}</span>`)
+          : row(dot() + " " + Fmt.esc(tr("Settings")), "",
+            `<span class="o-state muted">${Fmt.esc(tr("Checking"))}</span>`));
       out.push(`<button type="button" class="o-row o-disclose" data-act="tokens-toggle"
         aria-expanded="${tokensOpen}"><span class="o-row-text">
-          <span class="o-row-label">${noDot} Tokens</span></span></button>`);
+          <span class="o-row-label">${noDot} ${Fmt.esc(tr("Tokens"))}</span></span></button>`);
       if (tokensOpen) out.push(tokensBody());
     }
     return out.join("");
   }
 
   function tokensBody() {
-    if (tokens === null) return `<div class="o-subrows"><div class="o-note">Loading…</div></div>`;
+    if (tokens === null) return `<div class="o-subrows"><div class="o-note">${Fmt.esc(tr("Loading…"))}</div></div>`;
     const currentId = Settings.get("oracle_token_id");
     const rows = tokens.list.map((t) => {
       const mine = currentId && t.id === currentId;
-      const when = "Added " + new Date(t.created_at).toLocaleDateString()
-        + (t.last_used_at ? " · used " + Fmt.ago(Date.now() - Date.parse(t.last_used_at))
-                          : " · never used");
-      return row(Fmt.esc(t.label || "token") + (mine ? " · this browser" : ""), Fmt.esc(when),
-        mine ? '<span class="o-state muted">In use</span>'
+      const when = tr("Added {date}", { date: new Date(t.created_at).toLocaleDateString(loc()) })
+        + (t.last_used_at
+          ? " · " + tr("used {ago}", { ago: Fmt.ago(Date.now() - Date.parse(t.last_used_at)) })
+          : " · " + tr("never used"));
+      return row(
+        Fmt.esc(t.label || tr("token")) + (mine ? " · " + Fmt.esc(tr("this browser")) : ""),
+        Fmt.esc(when),
+        mine ? `<span class="o-state muted">${Fmt.esc(tr("In use"))}</span>`
              : `<button type="button" class="o-link" data-act="token-del" data-id="${t.id}"
-                  ${tokenBusy ? "disabled" : ""}>Delete</button>`);
+                  ${tokenBusy ? "disabled" : ""}>${Fmt.esc(tr("Delete"))}</button>`);
     }).join("");
     const full = tokens.list.length >= tokens.max;
     return `<div class="o-subrows">${rows}
       <div class="o-acts">
         <button type="button" class="o-btn" data-act="token-new"
-          ${tokenBusy || full ? "disabled" : ""}>New token for this browser</button>
-        ${full ? `<span class="o-note">Limit of ${tokens.max} reached.</span>` : ""}
+          ${tokenBusy || full ? "disabled" : ""}>${Fmt.esc(tr("New token for this browser"))}</button>
+        ${full ? `<span class="o-note">${Fmt.esc(tr("Limit of {max} reached.", { max: tokens.max }))}</span>` : ""}
       </div>
     </div>`;
   }
@@ -10153,7 +11608,7 @@ const ViewSettings = (() => {
   function diagnostics() {
     const t = Torn.health();
     const o = Oracle.health();
-    const tr = Tracker.health();
+    const th = Tracker.health();
     const acct = Account.state();
     const pos = Trip.position();
     const recent = Env.log.entries().slice(-12).reverse().map((e) =>
@@ -10162,48 +11617,52 @@ const ViewSettings = (() => {
     const kv = (k, v, cls) => `<div class="o-field"><span class="o-field-label">${k}</span>
       <span class="${cls || ""}">${Fmt.esc(v)}</span></div>`;
 
-    return section("diagnostics", "Help", "Diagnostics for a bug report", `
-      ${kv("Torn key", t.haveKey ? t.state : "not set",
+    return section("diagnostics", tr("Help"), tr("Diagnostics for a bug report"), `
+      ${kv(Fmt.esc(tr("Torn key")), t.haveKey ? tr(t.state) : tr("not set"),
            t.state === "ok" ? "go" : t.state === "unknown" ? "muted" : "bad")}
-      ${kv("Torn requests", t.budgetLeft + " / " + t.budget + " per minute", "o-mono")}
-      ${kv("Torn Oracle server", o.consecutiveFailures
-        ? o.consecutiveFailures + " recent failures" : "reachable",
+      ${kv(Fmt.esc(tr("Torn requests")), tr("{left} / {budget} per minute", {
+        left: t.budgetLeft, budget: t.budget,
+      }), "o-mono")}
+      ${kv(Fmt.esc(tr("Torn Oracle server")), o.consecutiveFailures
+        ? tr("{n} recent failures", { n: o.consecutiveFailures }) : tr("reachable"),
            o.consecutiveFailures ? "warn" : "go")}
-      ${kv("Account", !acct.haveToken ? "no token" : !acct.known ? "not read yet"
-        : acct.discordLinked ? "linked to Discord" : "no Discord link")}
-      ${kv("Forecasts", !acct.known ? "unknown" : acct.premium ? "available" : "unavailable")}
-      ${kv("Position", pos.known ? pos.phase : "unknown (" + pos.why + ")")}
-      ${kv("Reading Torn every", Math.round(tr.cadence / 1000) + "s", "o-mono")}
-      ${kv("Host", (Env.isPDA ? "TornPDA" : "browser") + (Env.caps.notify ? "" : " · no notifications"))}
+      ${kv(Fmt.esc(tr("Account")), !acct.haveToken ? tr("no token") : !acct.known ? tr("not read yet")
+        : acct.discordLinked ? tr("linked to Discord") : tr("no Discord link"))}
+      ${kv(Fmt.esc(tr("Forecasts")), !acct.known ? tr("unknown") : acct.premium ? tr("available") : tr("unavailable"))}
+      ${kv(Fmt.esc(tr("Position")), pos.known ? tr(pos.phase) : tr("unknown ({why})", { why: pos.why }))}
+      ${kv(Fmt.esc(tr("Reading Torn every")), tr("{s}s", { s: Math.round(th.cadence / 1000) }), "o-mono")}
+      ${kv(Fmt.esc(tr("Host")), (Env.isPDA ? "TornPDA" : tr("browser"))
+        + (Env.caps.notify ? "" : " · " + tr("no notifications")))}
       <div style="margin-top:6px">${recent}</div>
       ${diagText ? `<textarea class="o-share" data-diag rows="8" readonly spellcheck="false"
-        aria-label="Diagnostics">${Fmt.esc(diagText)}</textarea>` : ""}
+        aria-label="${Fmt.esc(tr("Diagnostics"))}">${Fmt.esc(diagText)}</textarea>` : ""}
       ${reportOpen ? reportForm() : ""}
       <div class="o-acts" style="margin-bottom:10px">
         ${Oracle.haveToken() && !reportOpen
-          ? '<button type="button" class="o-btn" data-act="report-open">Report a problem</button>' : ""}
-        <button type="button" class="o-btn" data-act="copy-diag">Copy diagnostics</button>
-        <button type="button" class="o-btn" data-act="reset">Reset everything</button>
+          ? `<button type="button" class="o-btn" data-act="report-open">${Fmt.esc(tr("Report a problem"))}</button>` : ""}
+        <button type="button" class="o-btn" data-act="copy-diag">${Fmt.esc(tr("Copy diagnostics"))}</button>
+        <button type="button" class="o-btn" data-act="reset">${Fmt.esc(tr("Reset everything"))}</button>
       </div>`);
   }
 
   function reportForm() {
+    const help = tr("Sent to the Torn Oracle developer with your diagnostics. "
+      + "Your key and token are not included.");
     return `<div class="o-row is-stack">
         <span class="o-row-text">
-          <span class="o-row-label">Report a problem</span>
-          <span class="o-row-help">Sent to the Torn Oracle developer with your diagnostics.
-            Your key and token are not included.</span>
+          <span class="o-row-label">${Fmt.esc(tr("Report a problem"))}</span>
+          <span class="o-row-help">${Fmt.esc(help)}</span>
         </span>
         <textarea class="o-share" data-report-text rows="5" maxlength="4000" spellcheck="true"
-          placeholder="What happened, and what did you expect?"
-          aria-label="What happened">${Fmt.esc(reportText)}</textarea>
+          placeholder="${Fmt.esc(tr("What happened, and what did you expect?"))}"
+          aria-label="${Fmt.esc(tr("What happened"))}">${Fmt.esc(reportText)}</textarea>
         <textarea class="o-share" data-report-links rows="2" spellcheck="false"
-          placeholder="Screenshot links, one per line"
-          aria-label="Screenshot links">${Fmt.esc(reportLinks)}</textarea>
+          placeholder="${Fmt.esc(tr("Screenshot links, one per line"))}"
+          aria-label="${Fmt.esc(tr("Screenshot links"))}">${Fmt.esc(reportLinks)}</textarea>
         <span class="o-acts" style="margin:0">
           <button type="button" class="o-btn is-primary" data-act="report-send" ${reportBusy ? "disabled" : ""}>
-            Send report</button>
-          <button type="button" class="o-btn" data-act="report-cancel">Cancel</button>
+            ${Fmt.esc(tr("Send report"))}</button>
+          <button type="button" class="o-btn" data-act="report-cancel">${Fmt.esc(tr("Cancel"))}</button>
         </span>
       </div>`;
   }
@@ -10230,7 +11689,7 @@ const ViewSettings = (() => {
   function diagReport() {
     const t = Torn.health();
     const o = Oracle.health();
-    const tr = Tracker.health();
+    const th = Tracker.health();
     const pos = Trip.position();
     const trip = Trip.get();
     const entries = Env.log.entries();
@@ -10251,7 +11710,7 @@ const ViewSettings = (() => {
       "Status",
       "Torn key: " + (t.haveKey ? t.state : "not set") + ", " + t.budgetLeft + "/" + t.budget + " requests left this minute",
       "Oracle server: " + (o.consecutiveFailures ? o.consecutiveFailures + " recent failures" : "reachable"),
-      "Position: " + (pos.known ? pos.phase : "unknown (" + pos.why + ")") + ", read every " + Math.round(tr.cadence / 1000) + "s",
+      "Position: " + (pos.known ? pos.phase : "unknown (" + pos.why + ")") + ", read every " + Math.round(th.cadence / 1000) + "s",
       "Trip: " + (trip.active ? trip.legs.length + " runs, phase " + trip.phase : "no active plan"),
       "",
       "Timeline, oldest first (" + entries.length + " entries). USER is a press or click, EVENT is what the script saw or did.",
@@ -10264,7 +11723,7 @@ const ViewSettings = (() => {
       JSON.stringify(Settings.exportSafe(), null, 1),
       "",
       "Health",
-      JSON.stringify({ torn: t, oracle: o, sync: SettingsSync.state(), tracker: tr, runtime: trip.runtime }, null, 1),
+      JSON.stringify({ torn: t, oracle: o, sync: SettingsSync.state(), tracker: th, runtime: trip.runtime }, null, 1),
     ].join("\n");
     return [Settings.get("torn_key"), Settings.get("oracle_token"), Settings.get("te_key")]
       .filter((s) => typeof s === "string" && s.length >= 8)
@@ -10288,7 +11747,7 @@ const ViewSettings = (() => {
               : input.value;
         if (money && value === Settings.get(name)) return;
         if (!Settings.set(name, value)) {
-          tell(r.label + ": that value is out of range.", "warn");
+          tell(tr("{label}: that value is out of range.", { label: tr(r.label) }), "warn");
           Panel.refresh("settings");
           return;
         }
@@ -10368,20 +11827,20 @@ const ViewSettings = (() => {
         Settings.set("torn_key", "");
         Torn.forget();
         evictOldest = false;
-        tell("Key removed.");
+        tell(tr("Key removed."));
         Panel.refresh("settings");
         break;
       case "save-key": {
         const value = (el.querySelector('[data-secret="torn_key"]').value || "").trim();
         if (!value) return;
-        tell("Checking the key with Torn…");
+        tell(tr("Checking the key with Torn…"));
         const res = await Torn.verify(value);
         if (!res.ok) { tell(res.message, "warn"); return; }
         Settings.set("torn_key", value);
         Torn.forget();
         evictOldest = false;
         editingKey = false;
-        tell("Key saved for " + (res.name || "your account") + ".");
+        tell(tr("Key saved for {name}.", { name: res.name || tr("your account") }));
         Tracker.poke();
         Panel.refresh("settings", true);
         break;
@@ -10392,41 +11851,41 @@ const ViewSettings = (() => {
         const value = (raw.match(/orc_[A-Za-z0-9_-]{20,}/) || [])[0];
         if (!value) {
           tell(/^[A-Za-z0-9]{16}$/.test(raw)
-            ? "That is a Torn API key. Paste your Torn Oracle token here."
-            : "That is not a Torn Oracle token. Tokens start with orc_.");
+            ? tr("That is a Torn API key. Paste your Torn Oracle token here.")
+            : tr("That is not a Torn Oracle token. Tokens start with orc_."));
           return;
         }
         Settings.set("oracle_token", value);
         Settings.set("oracle_token_id", 0);
         editingToken = false;
-        tell("Signed in.");
+        tell(tr("Signed in."));
         Panel.refresh("settings", true);
         break;
       }
       case "sign-out":
-        if (!window.confirm("Sign out of Torn Oracle in this browser?")) return;
+        if (!window.confirm(tr("Sign out of Torn Oracle in this browser?"))) return;
         await Escort.clear();
         Settings.set("oracle_token", "");
         Settings.set("oracle_token_id", 0);
         tokens = null;
         tokensOpen = false;
-        tell("Signed out.");
+        tell(tr("Signed out."));
         Panel.refresh("settings");
         break;
       case "signup": {
         busy = true;
-        tell(evictOldest ? "Replacing your oldest sign-in…" : "Creating your account…");
+        tell(evictOldest ? tr("Replacing your oldest sign-in…") : tr("Creating your account…"));
         Panel.refresh("settings");
         try {
           const res = await Oracle.signup(Settings.get("torn_key"), evictOldest);
           evictOldest = false;
           Settings.set("oracle_token", res.token);
           if (res.token_id) Settings.set("oracle_token_id", res.token_id);
-          tell("Account ready. Shops, forecasts and plans work now.");
+          tell(tr("Account ready. Shops, forecasts and plans work now."));
         } catch (err) {
           if (err.code === "too_many_tokens") {
             evictOldest = true;
-            tell("This account has the most sign-ins allowed. Press again to replace the oldest.", "warn");
+            tell(tr("This account has the most sign-ins allowed. Press again to replace the oldest."), "warn");
           } else {
             evictOldest = false;
             tell(err.message, "warn");
@@ -10448,36 +11907,36 @@ const ViewSettings = (() => {
         Panel.refresh("settings");
         try {
           await navigator.clipboard.writeText(shareText);
-          tell("Settings copied.");
+          tell(tr("Settings copied."));
         } catch {
-          tell("Settings are in the box. Copy them from there.");
+          tell(tr("Settings are in the box. Copy them from there."));
         }
         break;
       }
       case "share-import": {
         const text = (el.querySelector("[data-share]").value || "").trim();
-        if (!text) { tell("Paste settings into the box first.", "warn"); return; }
+        if (!text) { tell(tr("Paste settings into the box first."), "warn"); return; }
         const res = Settings.importShared(text);
-        if (!res) { tell("These are not Torn Oracle settings.", "warn"); return; }
+        if (!res) { tell(tr("These are not Torn Oracle settings."), "warn"); return; }
         shareText = "";
         Panel.applyTheme();
         Panel.refresh("settings");
         Panel.badges();
-        const msg = "Imported " + Fmt.plural(res.applied, "setting") + "."
-          + (res.skipped ? " Skipped " + Fmt.plural(res.skipped, "value") + " that did not fit." : "")
-          + (Trip.get().active ? " Re-plan to use them." : "");
+        const msg = tr("Imported {count}.", { count: Fmt.plural(res.applied, "setting") })
+          + (res.skipped ? " " + tr("Skipped {count} that did not fit.", { count: Fmt.plural(res.skipped, "value") }) : "")
+          + (Trip.get().active ? " " + tr("Re-plan to use them.") : "");
         tell(msg, res.skipped ? "warn" : undefined);
         break;
       }
       case "preset-save": {
         const name = (btn.dataset.name || el.querySelector("[data-preset]").value || "").trim();
-        if (!name) { tell("Name the preset first.", "warn"); return; }
+        if (!name) { tell(tr("Name the preset first."), "warn"); return; }
         if (!Settings.savePreset(name)) {
-          tell("You can keep " + Settings.MAX_PRESETS + " presets. Delete one first.", "warn");
+          tell(tr("You can keep {max} presets. Delete one first.", { max: Settings.MAX_PRESETS }), "warn");
           return;
         }
         Panel.refresh("settings", true);
-        tell("Saved " + name + ".");
+        tell(tr("Saved {name}.", { name }));
         break;
       }
       case "preset-load": {
@@ -10486,22 +11945,23 @@ const ViewSettings = (() => {
         Panel.applyTheme();
         Panel.refresh();
         Panel.badges();
-        tell("Loaded " + btn.dataset.name + "." + (Trip.get().active ? " Re-plan to use it." : ""));
+        tell(tr("Loaded {name}.", { name: btn.dataset.name })
+          + (Trip.get().active ? " " + tr("Re-plan to use it.") : ""));
         break;
       }
       case "preset-rename": {
-        const to = (window.prompt("New name", btn.dataset.name) || "").trim()
+        const to = (window.prompt(tr("New name"), btn.dataset.name) || "").trim()
           .slice(0, Settings.MAX_PRESET_NAME);
         if (!to || to === btn.dataset.name) return;
         if (!Settings.renamePreset(btn.dataset.name, to)) {
-          tell("A preset is already named " + to + ".", "warn");
+          tell(tr("A preset is already named {name}.", { name: to }), "warn");
           return;
         }
         Panel.refresh("settings", true);
         break;
       }
       case "preset-delete": {
-        if (!window.confirm("Delete the preset " + btn.dataset.name + "?")) return;
+        if (!window.confirm(tr("Delete the preset {name}?", { name: btn.dataset.name }))) return;
         Settings.deletePreset(btn.dataset.name);
         Panel.refresh("settings", true);
         break;
@@ -10523,7 +11983,7 @@ const ViewSettings = (() => {
             try { await Oracle.tokenDelete(oldId); }
             catch (e) { Env.log.warn("replacing old token: revoke failed", e.message); }
           }
-          tell("New token in use.");
+          tell(tr("New token in use."));
           await loadTokens();
         } catch (err) {
           tokensOpen = true;
@@ -10536,12 +11996,12 @@ const ViewSettings = (() => {
         break;
       }
       case "token-del": {
-        if (!window.confirm("Delete this token? Anything signed in with it stops working.")) return;
+        if (!window.confirm(tr("Delete this token? Anything signed in with it stops working."))) return;
         tokenBusy = true;
         Panel.refresh("settings");
         try {
           await Oracle.tokenDelete(Number(btn.dataset.id));
-          tell("Token deleted.");
+          tell(tr("Token deleted."));
           await loadTokens();
         } catch (err) {
           tell(err.message, "warn");
@@ -10557,7 +12017,7 @@ const ViewSettings = (() => {
         try { await navigator.clipboard.writeText(report); copied = true; } catch {}
         diagText = copied ? "" : report;
         Panel.refresh("settings");
-        tell(copied ? "Copied. Paste it into a bug report." : "The report is in the box. Copy it from there.");
+        tell(copied ? tr("Copied. Paste it into a bug report.") : tr("The report is in the box. Copy it from there."));
         break;
       }
       case "report-open":
@@ -10570,7 +12030,7 @@ const ViewSettings = (() => {
         break;
       case "report-send": {
         if (reportBusy) return;
-        if (!reportText.trim()) { tell("Describe the problem.", "warn"); return; }
+        if (!reportText.trim()) { tell(tr("Describe the problem."), "warn"); return; }
         reportBusy = true;
         Panel.refresh("settings", true);
         try {
@@ -10583,7 +12043,7 @@ const ViewSettings = (() => {
           reportOpen = false;
           reportText = "";
           reportLinks = "";
-          tell("Report #" + res.id + " sent. Thank you.");
+          tell(tr("Report #{id} sent. Thank you.", { id: res.id }));
         } catch (err) {
           tell(err.message, "warn");
         } finally {
@@ -10593,12 +12053,12 @@ const ViewSettings = (() => {
         break;
       }
       case "reset":
-        if (!window.confirm("Remove every setting, your key and your token from this browser?")) return;
+        if (!window.confirm(tr("Remove every setting, your key and your token from this browser?"))) return;
         await Escort.clear();
         Trip.stop("Settings reset.");
         Alerts.reset();
         for (const r of Settings.SCHEMA) Settings.set(r.name, r.def);
-        tell("Everything cleared.");
+        tell(tr("Everything cleared."));
         Panel.refresh("settings");
         break;
       default:
@@ -10612,7 +12072,7 @@ const ViewSettings = (() => {
 
   function afterChange(name) {
     Panel.applyTheme();
-    if (STRUCTURAL.includes(name) && Trip.get().active) tell("Re-plan to use the new value.");
+    if (STRUCTURAL.includes(name) && Trip.get().active) tell(tr("Re-plan to use the new value."));
     Panel.refresh("settings");
     Panel.badges();
   }
@@ -10633,6 +12093,9 @@ const ViewSettings = (() => {
 
 const ViewExports = (() => {
   "use strict";
+
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
 
   const FOLD_KEY = "export_folded";
   const TOP_LISTINGS = 5;
@@ -10743,51 +12206,62 @@ const ViewExports = (() => {
       <button type="button" class="o-cat-btn" data-act="fold" data-country="${Fmt.esc(code)}"
         aria-expanded="${open}">
         <span class="o-cat-name">${Flags.place(code)}</span>
-        <span class="o-cat-count">${Fmt.esc(Fmt.plural(rows.length, "export"))} · best
-          +${Fmt.esc(Fmt.money(rows[0].margin * cap))}</span>
+        <span class="o-cat-count">${Fmt.esc(tr("{count} · best +{profit}", {
+          count: Fmt.plural(rows.length, "export"),
+          profit: Fmt.money(rows[0].margin * cap),
+        }))}</span>
       </button></td></tr>`;
   }
 
   function render(el) {
     if (!Oracle.haveToken()) {
-      el.innerHTML = Gate.account("see what foreign shops pay");
+      el.innerHTML = Gate.account(tr("see what foreign shops pay"));
       Gate.wire(el);
       return;
     }
-    if (loading && !data) { el.innerHTML = `<div class="o-empty">Reading the shops…</div>`; return; }
+    if (loading && !data) { el.innerHTML = `<div class="o-empty">${Fmt.esc(tr("Reading the shops…"))}</div>`; return; }
     if (error) { el.innerHTML = `<div class="o-note is-warn">${Fmt.esc(error)}</div>`; return; }
-    if (!data) { el.innerHTML = `<div class="o-empty">Nothing loaded yet.</div>`; load(); return; }
+    if (!data) { el.innerHTML = `<div class="o-empty">${Fmt.esc(tr("Nothing loaded yet."))}</div>`; load(); return; }
     const rows = priceRows();
     if (!rows.length) {
-      el.innerHTML = `<div class="o-empty">No foreign shop pays more than bazaars charge in Torn right now.</div>`;
+      el.innerHTML = `<div class="o-empty">${Fmt.esc(tr("No foreign shop pays more than bazaars charge in Torn right now."))}</div>`;
       return;
     }
     const cap = Settings.get("capacity");
     const next = nextCountry();
     const best = next ? rows.find((r) => r.country === next) : null;
     const head = next
-      ? `<div class="o-note">Next run to ${Flags.place(next)}: ${best
-          ? `take ${Fmt.esc(Fmt.count(cap))} x ${Fmt.esc(best.name)} for
-             <span class="go">+${Fmt.esc(Fmt.money(best.margin * cap))}</span>.`
-          : "no export pays there."}</div>`
+      ? `<div class="o-note">${best
+          ? tr("Next run to {country}: take {units} x {name} for {profit}.", {
+            country: Flags.place(next),
+            units: Fmt.esc(Fmt.count(cap)),
+            name: Fmt.esc(best.name),
+            profit: `<span class="go">+${Fmt.esc(Fmt.money(best.margin * cap))}</span>`,
+          })
+          : tr("Next run to {country}: no export pays there.", { country: Flags.place(next) })}</div>`
       : "";
     const body = byCountry(rows, next).map(([code, group]) => countryHead(code, group, cap)
       + (folded.has(code) ? "" : group.map((r) => `<tr${code === next ? ' class="leg-live"' : ""}>
         <td>${Fmt.esc(r.name)}</td>
-        <td class="num">${Fmt.esc(Fmt.price(r.pays))}<span class="o-sub">${r.market ? "market" : "bazaars"} ${Fmt.esc(Fmt.price(r.cost))}</span></td>
+        <td class="num">${Fmt.esc(Fmt.price(r.pays))}<span class="o-sub">${Fmt.esc(
+          r.market ? tr("market {price}", { price: Fmt.price(r.cost) })
+            : tr("bazaars {price}", { price: Fmt.price(r.cost) }))}</span></td>
         <td class="num"><span class="go">+${Fmt.esc(Fmt.price(r.margin))}</span>
-          <span class="o-sub">${Fmt.esc(Fmt.money(r.margin * cap))} for ${Fmt.esc(Fmt.count(cap))}</span></td>
+          <span class="o-sub">${Fmt.esc(tr("{profit} for {units}", {
+            profit: Fmt.money(r.margin * cap),
+            units: Fmt.count(cap),
+          }))}</span></td>
         <td class="num">${r.listed === null ? "-" : Fmt.esc(Fmt.count(r.listed))}</td>
       </tr>`).join(""))).join("");
     const fallback = rows.some((r) => r.market)
-      ? `<div class="o-note is-warn">Bazaars cannot be read right now. Items without bazaar prices use Torn's market value.</div>`
+      ? `<div class="o-note is-warn">${Fmt.esc(tr("Bazaars cannot be read right now. Items without bazaar prices use Torn's market value."))}</div>`
       : "";
     el.innerHTML = `${fallback}${head}<div class="o-scroll"><table>
-        <thead><tr><th>Item</th><th class="num">Shop pays</th><th class="num">Profit</th>
-          <th class="num" title="Units under the shop price in the 10 cheapest bazaar listings">Listed</th></tr></thead>
+        <thead><tr><th>${Fmt.esc(tr("Item"))}</th><th class="num">${Fmt.esc(tr("Shop pays"))}</th>
+          <th class="num">${Fmt.esc(tr("Profit"))}</th>
+          <th class="num" title="${Fmt.esc(tr("Units under the shop price in the 10 cheapest bazaar listings"))}">${Fmt.esc(tr("Listed"))}</th></tr></thead>
         <tbody>${body}</tbody></table></div>
-      <div class="o-note">Buy from bazaars in Torn and sell to the shop abroad. Bazaar price is the
-        average of the 5 cheapest listings on TornW3B.</div>`;
+      <div class="o-note">${Fmt.esc(tr("Buy from bazaars in Torn and sell to the shop abroad. Bazaar price is the average of the 5 cheapest listings on TornW3B."))}</div>`;
     for (const btn of el.querySelectorAll('[data-act="fold"]')) {
       btn.addEventListener("click", () => {
         const code = btn.dataset.country;
@@ -10807,6 +12281,9 @@ const ViewExports = (() => {
 
 const Assist = (() => {
   "use strict";
+
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
 
   const BAR_ID = "oracle-assist";
   const VISIT_KEY = "assist_visit";
@@ -10872,9 +12349,9 @@ const Assist = (() => {
       let data = null;
       try { data = await res.json(); } catch {}
       const ok = res.ok && !!data && data.success !== false && !data.error;
-      return { ok, data, message: textOf(data) || (ok ? "" : "Torn did not accept that.") };
+      return { ok, data, message: textOf(data) || (ok ? "" : tr("Torn did not accept that.")) };
     } catch {
-      return { ok: false, data: null, message: "Could not reach Torn." };
+      return { ok: false, data: null, message: tr("Could not reach Torn.") };
     }
   }
 
@@ -10906,7 +12383,7 @@ const Assist = (() => {
 
   async function useItem(ref) {
     const slot = (bagSlots() || []).find(holds(ref));
-    if (!slot) return { ok: false, message: "No " + ref.name + " in your travel inventory." };
+    if (!slot) return { ok: false, message: tr("No {name} in your travel inventory.", { name: ref.name }) };
     const res = await travelData("useItem", { method: "POST", body: { slotID: slot.ID } });
     const removed = res.ok && !(res.data && res.data.itemRemoved === false);
     if (removed) spent.set(slot.ID, Date.now());
@@ -10917,7 +12394,7 @@ const Assist = (() => {
     const held = (bagSlots() || []).filter((s) => holds(ref)(s) && s.item.isSellable !== false
                                                  && !s.item.isEquipped);
     if (!held.length || held[0].item.sellValue === 0) {
-      return { ok: false, refused: true, message: "This shop does not buy " + ref.name + "." };
+      return { ok: false, refused: true, message: tr("This shop does not buy {name}.", { name: ref.name }) };
     }
     const value = held.length * (Number(held[0].item.sellValue) || 0);
     const res = await travelData("sellItem", {
@@ -10948,7 +12425,7 @@ const Assist = (() => {
       .map((e) => ({ armouryID: e.armouryID || null, faction: !!e.faction,
                      left: e.armouryID ? 1 : Math.max(1, Number(e.quantity) || 1) }));
     if (!hits.length) {
-      return { ok: false, refused: true, message: "No " + ref.name + " in your inventory.",
+      return { ok: false, refused: true, message: tr("No {name} in your inventory.", { name: ref.name }),
                link: "https://www.torn.com/page.php?sid=ItemMarket#/market/view=search&itemID=" + ref.id };
     }
     found.set(ref.name, hits);
@@ -10956,7 +12433,7 @@ const Assist = (() => {
   }
 
   const SOURCE_KEY = "assist_source";
-  const NONE_RE = /does(?:n['’]t| not) exist/i;
+  const NONE_RE = /does(?:n['\u2019]t| not) exist/i;
   const refusedFrom = new Map();
   const packedOwn = new Set();
 
@@ -11004,9 +12481,9 @@ const Assist = (() => {
     refusedFrom.set(ref.name, new Set([...(refusedFrom.get(ref.name) || []), from]));
     const next = packSource(ref.name);
     if (!next) skipPack.add(ref.name);
-    res.message = !next ? "You have no " + ref.name + "."
-      : from === "own" ? "You have no " + ref.name + " of your own."
-                       : "Your faction has no " + ref.name + ".";
+    res.message = !next ? tr("You have no {name}.", { name: ref.name })
+      : from === "own" ? tr("You have no {name} of your own.", { name: ref.name })
+                       : tr("Your faction has no {name}.", { name: ref.name });
     if (!next) res.link = "https://www.torn.com/page.php?sid=ItemMarket#/market/view=search&itemID=" + ref.id;
     return res;
   }
@@ -11017,10 +12494,10 @@ const Assist = (() => {
     if (res.ok || refused) skipPack.add(ref.name);
     const order = res.ok && Array.isArray(res.data.slotFillOrder) ? res.data.slotFillOrder : null;
     if (order && room > order.length) {
-      res.message = (res.message + " That is all your " + ref.name + ".").trim();
+      res.message = (res.message + " " + tr("That is all your {name}.", { name: ref.name })).trim();
     }
     if (refused && NONE_RE.test(res.message)) {
-      res.message = "You have no " + ref.name + ".";
+      res.message = tr("You have no {name}.", { name: ref.name });
       res.link = "https://www.torn.com/page.php?sid=ItemMarket#/market/view=search&itemID=" + ref.id;
     }
     return Object.assign(res, { refused });
@@ -11173,8 +12650,11 @@ const Assist = (() => {
       const from = band && Date.parse(band.from || band.p50);
       const to = band && Date.parse(band.to || band.p50);
       if (!from || isNaN(from)) continue;
-      if (to && Date.now() > to) return ref.name + " restock overdue.";
-      return ref.name + " restock " + Fmt.clock(from) + (to > from ? "–" + Fmt.clock(to) : "") + ".";
+      if (to && Date.now() > to) return tr("{name} restock overdue.", { name: ref.name });
+      return tr("{name} restock {time}.", {
+        name: ref.name,
+        time: Fmt.clock(from) + (to > from ? "–" + Fmt.clock(to) : ""),
+      });
     }
     return "";
   }
@@ -11214,6 +12694,11 @@ const Assist = (() => {
 
   const bestOn = () => Settings.get("assist_auto_track");
   const bestCode = () => (Page.mode() === "abroad" ? countryCode() : destination());
+  function bestFor(code) {
+    if (!bestOn() || !code) return false;
+    const picked = Settings.get("assist_best_countries");
+    return !picked || !picked.length || picked.includes(code);
+  }
 
   function best() {
     const b = Env.read(BEST_KEY, null);
@@ -11221,8 +12706,8 @@ const Assist = (() => {
   }
 
   async function loadBest() {
-    const code = bestOn() ? bestCode() : null;
-    if (!code || !Oracle.haveToken()) return;
+    const code = bestCode();
+    if (!bestFor(code) || !Oracle.haveToken()) return;
     const have = best();
     if (have && have.code === code && Date.now() - have.at < BEST_MS) return;
     if (bestTried.code === code && Date.now() - bestTried.at < 60_000) return;
@@ -11234,7 +12719,7 @@ const Assist = (() => {
                         gain: Data.margin(it.item_id, it.market_value, it.sell_price, it.cost) }))
         .filter((x) => x.gain > 0)
         .sort((a, b) => b.gain - a.gain)
-        .slice(0, Settings.MAX_TRACKED)
+        .slice(0, Settings.MAX_BEST_N)
         .map((x) => x.ref);
       Env.write(BEST_KEY, { code, at: Date.now(), refs });
       paint();
@@ -11272,8 +12757,13 @@ const Assist = (() => {
   }
 
   function bestShown() {
-    const b = bestOn() ? best() : null;
-    return !!b && b.code === bestCode();
+    const code = bestCode();
+    const b = bestFor(code) ? best() : null;
+    return !!b && b.code === code;
+  }
+
+  function bestList() {
+    return bestShown() ? best().refs.slice(0, Settings.get("assist_best_n")) : null;
   }
 
   function tracked() {
@@ -11281,7 +12771,8 @@ const Assist = (() => {
     if (planLeg && planLeg.item_id && Settings.get("assist_kit").hosp && planLeg.country === bestCode()) {
       return [{ id: planLeg.item_id, name: planLeg.item_name }];
     }
-    if (bestShown()) return best().refs.slice(0, Settings.get("assist_best_n"));
+    const top = bestList();
+    if (top) return top;
     const picked = Settings.get("assist_track");
     const leg = Trip.get().active ? Trip.currentLeg() : null;
     if (!leg || !leg.item_id || picked.some((r) => r.id === leg.item_id)) return picked;
@@ -11402,13 +12893,18 @@ const Assist = (() => {
 
   function selectStep(f) {
     const t = f.target;
-    const now = f.selected ? " " + Data.name(f.selected) + " is currently selected." : "";
-    return { act: "select", code: t.code, skip: "select",
-             label: "Select " + Data.name(t.code), note: (SUGGESTED_BY[t.from] || "") + now };
+    const now = f.selected ? " " + tr("{country} is currently selected.", { country: Data.name(f.selected) }) : "";
+    return {
+      act: "select",
+      code: t.code,
+      skip: "select",
+      label: tr("Select {country}", { country: Data.name(t.code) }),
+      note: (SUGGESTED_BY[t.from] ? tr(SUGGESTED_BY[t.from]) : "") + now,
+    };
   }
 
   function decide(f) {
-    if (f.flown) return { act: "reload", label: "Reload" };
+    if (f.flown) return { act: "reload", label: tr("Reload") };
     if (f.mode === "agency" && f.target && (f.target.from === "link" || f.target.from === "alert")
         && f.selected !== f.target.code) {
       return selectStep(f);
@@ -11420,13 +12916,20 @@ const Assist = (() => {
     }
     if (!step || f.slotsKnown !== false) return step;
     if (step.act === "use" || step.act === "sell") {
-      return Object.assign({}, step, { act: "bag", label: "Read your bag", note: "Next: " + step.label + "." });
+      return Object.assign({}, step, {
+        act: "bag",
+        label: tr("Read your bag"),
+        note: tr("Next: {label}.", { label: step.label }),
+      });
     }
     const med = f.kit && f.kit.med;
     const medIn = !!med && (f.carried || []).includes(med.name) && !(f.skipped || {}).med;
     if (step.watch && f.hospital && medIn) {
-      return Object.assign({}, step, { act: "bag", label: "Read your bag",
-                                       note: "Then the med-out is one press when stock arrives." });
+      return Object.assign({}, step, {
+        act: "bag",
+        label: tr("Read your bag"),
+        note: tr("Then the med-out is one press when stock arrives."),
+      });
     }
     return step;
   }
@@ -11457,26 +12960,41 @@ const Assist = (() => {
         if (have < n && !(f.skipPack || []).includes(ref.name)) {
           if (f.room !== null && f.room <= 0) {
             if (have > 0) continue;
-            return { label: "Your bag is full", note: "No room for " + ref.name + "." };
+            return { label: tr("Your bag is full"), note: tr("No room for {name}.", { name: ref.name }) };
           }
           if ((f.findFirst || []).includes(ref.name) && !((f.found || {})[ref.name] > 0)) {
-            return { act: "find", ref, skip: "pack", label: "Find " + ref.name,
-                     note: "Looks in your inventory." };
+            return {
+              act: "find",
+              ref,
+              skip: "pack",
+              label: tr("Find {name}", { name: ref.name }),
+              note: tr("Looks in your inventory."),
+            };
           }
           if (f.room !== null && f.room > 1 && n - have >= f.room && !(f.faction || []).includes(ref.name)) {
             return { act: "fill", ref, room: f.room, skip: "pack",
                      label: "Fill " + ref.name + " (" + f.room + " slots)" };
           }
-          return { act: "pack", ref, skip: "pack",
-                   label: "Pack " + ref.name + " (" + (have + 1) + " of " + n + ")",
-                   note: (f.faction || []).includes(ref.name) ? "From your faction." : "" };
+          return {
+            act: "pack",
+            ref,
+            skip: "pack",
+            label: tr("Pack {name} ({cur} of {total})", { name: ref.name, cur: have + 1, total: n }),
+            note: (f.faction || []).includes(ref.name) ? tr("From your faction.") : "",
+          };
         }
       }
       if (fill && f.room > 0) {
-        return { act: "fill", ref: fill, room: f.room, skip: "pack", label: "Pack " + fill.name + " to sell",
-                 note: "Fills your " + f.room + " free slots." };
+        return {
+          act: "fill",
+          ref: fill,
+          room: f.room,
+          skip: "pack",
+          label: tr("Pack {name} to sell", { name: fill.name }),
+          note: tr("Fills your {room} free slots.", { room: f.room }),
+        };
       }
-      return { label: need.length ? "Trip kit packed" : "Packed", note: "Ready to fly." };
+      return { label: need.length ? tr("Trip kit packed") : tr("Packed"), note: tr("Ready to fly.") };
     }
 
     if (f.mode === "flight") {
@@ -11487,10 +13005,14 @@ const Assist = (() => {
       if (exports.length) {
         return { label: "Sell on landing", note: exports.join(", ") + " to sell first, then self-hosp." };
       }
-      if (f.hospUsed) return { label: "Self-hosp used", note: "You land in hospital." };
+      if (f.hospUsed) return { label: tr("Self-hosp used"), note: tr("You land in hospital.") };
       if (f.carried && !count(kit.hosp)) return null;
-      return { act: "use", ref: kit.hosp, label: "Self-hosp",
-               note: "You can self-hosp close to landing, or wait till after you land." };
+      return {
+        act: "use",
+        ref: kit.hosp,
+        label: tr("Self-hosp"),
+        note: tr("You can self-hosp close to landing, or wait till after you land."),
+      };
     }
 
     if (f.mode !== "abroad" || !f.wallet) return null;
@@ -11508,16 +13030,24 @@ const Assist = (() => {
     const room = shelves.reduce((most, x) => Math.max(most, x.room), free);
     const stock = shelves.reduce((sum, x) => sum + x.row.stock, 0);
     const extraStock = shelves.reduce((sum, x) => sum + (x.room > free ? x.row.stock : 0), 0);
-    const names = (shelves.length ? shelves.map((x) => x.ref) : f.track).map((r) => r.name).join(", ");
+    const listRefs = shelves.length ? shelves.map((x) => x.ref) : f.track;
+    const listShown = listRefs.slice(0, 3).map((r) => r.name);
+    const names = listRefs.length > 3
+      ? tr("{names}, +{n} more", { names: listShown.join(", "), n: listRefs.length - 3 })
+      : listShown.join(", ");
     const want = free + toSell + (f.hospital && meds ? 1 : 0);
     const sale = () => {
       const { ref, n } = selling[0];
-      return { act: "sell", ref, ready, skip: "sell", label: "Sell " + n + " " + ref.name };
+      return { act: "sell", ref, ready, skip: "sell", label: tr("Sell {n} {name}", { n, name: ref.name }) };
     };
     const ready = shelves.length > 0 && (want > 0
       ? stock - Math.min(extraStock, room - free) >= want
       : room > free && extraStock >= room - free);
-    const waiting = names ? "Waiting for " + names : "Add items to your buy list on the Assist tab";
+    const waiting = !f.track.length
+      ? tr("Add items to your buy list on the Assist tab")
+      : !shelves.length && f.rows.length
+        ? tr("No buy list item is sold here")
+        : tr("Waiting for {names}", { names });
 
     const buy = () => {
       for (const x of shelves) {
@@ -11526,10 +13056,18 @@ const Assist = (() => {
         const amount = Math.min(x.row.stock, x.room, afford);
         if (amount > 0) {
           const note = amount === x.room ? ""
-            : afford < x.row.stock ? "Your cash covers " + amount + "."
-                                   : "Only " + amount + " in stock.";
-          return { act: "buy", ref: x.ref, amount, price: x.row.price, ready, skip: "buy", note,
-                   label: "Buy " + amount + " " + x.ref.name };
+            : afford < x.row.stock ? tr("Your cash covers {n}.", { n: amount })
+                                   : tr("Only {n} in stock.", { n: amount });
+          return {
+            act: "buy",
+            ref: x.ref,
+            amount,
+            price: x.row.price,
+            ready,
+            skip: "buy",
+            note,
+            label: tr("Buy {amount} {name}", { amount, name: x.ref.name }),
+          };
         }
       }
       return null;
@@ -11542,25 +13080,40 @@ const Assist = (() => {
                  note: "Hospital ends in " + Math.max(0, Math.round((hospEnd - Date.now()) / 1000))
                    + " s, before the restock." };
       }
-      if (!ready) return { label: waiting, note: want + room - free + " slots to fill.", ready, watch: true };
-      if (meds > 0) {
-        return { act: "use", ref: kit.med, ready, skip: "med",
-                 label: "Med out (" + meds + " left)", note: "Restocked: " + stock + " in stock." };
+      if (!ready) {
+        return {
+          label: waiting,
+          note: tr("{n} slots to fill.", { n: want + room - free }),
+          ready,
+          watch: true,
+        };
       }
-      if (toSell) return Object.assign(sale(), { note: "Works once you are out of hospital." });
+      if (meds > 0) {
+        return {
+          act: "use",
+          ref: kit.med,
+          ready,
+          skip: "med",
+          label: tr("Med out ({n} left)", { n: meds }),
+          note: tr("Restocked: {stock} in stock.", { stock }),
+        };
+      }
+      if (toSell) return Object.assign(sale(), { note: tr("Works once you are out of hospital.") });
       const step = buy();
       if (step) {
-        return Object.assign(step, { note: (step.note + " Works once you are out of hospital.").trim() });
+        return Object.assign(step, {
+          note: (step.note + " " + tr("Works once you are out of hospital.")).trim(),
+        });
       }
-      return { label: "Restocked", note: "Buy once you are out of hospital.", ready };
+      return { label: tr("Restocked"), note: tr("Buy once you are out of hospital."), ready };
     }
 
     if (toSell) return sale();
 
-    if (room === 0 && f.medOut && !f.bought) return { label: "Your bag is full", ready };
+    if (room === 0 && f.medOut && !f.bought) return { label: tr("Your bag is full"), ready };
     const stocked = shelves.some((x) => x.row.stock > 0 && x.row.price > 0);
     if (room === 0 && !(meds && (hospLeft || stocked))) {
-      return { act: "fly", label: "Fly home", note: "Your bag is full.", ready };
+      return { act: "fly", label: tr("Fly home"), note: tr("Your bag is full."), ready };
     }
 
     if (hospLeft && meds > 0) {
@@ -11575,13 +13128,19 @@ const Assist = (() => {
     const step = buy();
     if (step) return step;
     if (hospLeft) {
-      return { act: "use", ref: kit.hosp, ready, skip: "hosp",
-               label: "Self-hosp", note: "Waits in hospital, safe from muggers." };
+      return {
+        act: "use",
+        ref: kit.hosp,
+        ready,
+        skip: "hosp",
+        label: tr("Self-hosp"),
+        note: tr("Waits in hospital, safe from muggers."),
+      };
     }
     if (f.bought || skipped.leave) {
-      return { act: "fly", label: "Fly home", note: room + " slots still free.", ready };
+      return { act: "fly", label: tr("Fly home"), note: tr("{n} slots still free.", { n: room }), ready };
     }
-    return { label: waiting, note: room + " slots to fill.", ready, watch: true, skip: "wait" };
+    return { label: waiting, note: tr("{n} slots to fill.", { n: room }), ready, watch: true, skip: "wait" };
   }
 
   function tally(names) {
@@ -11794,7 +13353,7 @@ const Assist = (() => {
       alerted = true;
       if (Settings.get("alerts_on")) {
         beep();
-        Env.toast("Restocked", (step.label + ". " + (step.note || "")).trim());
+        Env.toast(tr("Restocked"), (step.label + ". " + (step.note || "")).trim());
       }
       Env.log.event("assist: restock seen");
     }
@@ -11881,9 +13440,11 @@ const Assist = (() => {
       dark: Page.darkMode(),
       ready: !!step.ready && !!step.act,
       watch: !!step.watch && !busy,
-      label: busy ? "Working…" : step.label,
+      label: busy ? tr("Working…") : step.label,
       disabled: busy || !step.act,
       skip: !!step.skip && !busy,
+      skipText: tr("Skip"),
+      refreshText: tr("Refresh"),
       note: step.note || "",
       msg: message ? message.text : "",
       tone: message && message.tone ? " is-" + message.tone : "",
@@ -11900,7 +13461,12 @@ const Assist = (() => {
     const btn = bar.querySelector(".oa-go");
     btn.textContent = view.label;
     btn.disabled = view.disabled;
-    bar.querySelector(".oa-skip").hidden = !view.skip;
+    const skipBtn = bar.querySelector(".oa-skip");
+    skipBtn.hidden = !view.skip;
+    skipBtn.textContent = view.skipText;
+    const refreshBtn = bar.querySelector(".oa-refresh");
+    refreshBtn.setAttribute("aria-label", view.refreshText);
+    refreshBtn.dataset.tip = view.refreshText;
     bar.querySelector(".oa-note").textContent = view.note;
     const msg = bar.querySelector(".oa-msg");
     msg.textContent = view.msg;
@@ -11987,11 +13553,15 @@ const Assist = (() => {
     return kept;
   }
 
-  return { mount, paint, decide, onObservation, notePacked, keptPacked, tracked, beep, bestOn, bestShown };
+  return { mount, paint, decide, onObservation, notePacked, keptPacked, tracked, beep,
+           bestOn, bestFor, bestCode, bestShown, bestList };
 })();
 
 const ViewAssist = (() => {
   "use strict";
+
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
 
   let catalogue = null;
   let loading = false;
@@ -12034,89 +13604,116 @@ const ViewAssist = (() => {
 
   function itemInput(slot, ref, list) {
     return `<input type="text" data-kit="${slot}" list="${list}" autocomplete="off"
-      placeholder="Item name" value="${ref ? Fmt.esc(ref.name) : ""}">`;
+      placeholder="${Fmt.esc(tr("Item name"))}" value="${ref ? Fmt.esc(ref.name) : ""}">`;
   }
 
   function render(el) {
     if (!Torn.haveKey()) {
-      el.innerHTML = `<div class="o-empty"><p>Add your Torn API key in Settings to pick items.</p></div>`;
+      el.innerHTML = `<div class="o-empty"><p>${Fmt.esc(tr("Add your Torn API key in Settings to pick items."))}</p></div>`;
       return;
     }
     if (!catalogue && !error) loadCatalogue();
     const kit = Settings.get("assist_kit");
     const picked = Settings.get("assist_track");
-    const track = Assist.tracked();
-    const best = Assist.bestShown();
+    const bestOn = Assist.bestOn();
+    const bestCountries = Settings.get("assist_best_countries");
+    const bestCode = Assist.bestCode();
+    const bestActive = Assist.bestShown();
+    const bestItems = bestActive ? Assist.tracked() : [];
+    const leg = Trip.get().active ? Trip.currentLeg() : null;
+    const manual = leg && leg.item_id && !picked.some((r) => r.id === leg.item_id)
+      ? [...picked, { id: leg.item_id, name: leg.item_name }] : picked;
+    const allBest = bestOn && !bestCountries.length;
     const toggle = (name, label) => `<label class="o-auto"><input type="checkbox"
-      data-flag="${name}"${Settings.get(name) ? " checked" : ""}>${label}</label>`;
+      data-flag="${name}"${Settings.get(name) ? " checked" : ""}>${Fmt.esc(label)}</label>`;
     const items = error
       ? `<p class="o-note is-warn">${Fmt.esc(error)}
-           <button type="button" class="o-link" data-act="retry">Try again</button></p>`
-      : !catalogue ? '<p class="o-note">Loading items…</p>' : "";
+           <button type="button" class="o-link" data-act="retry">${Fmt.esc(tr("Try again"))}</button></p>`
+      : !catalogue ? `<p class="o-note">${Fmt.esc(tr("Loading items…"))}</p>` : "";
+
+    const intro = tr("This tab makes flying as safe and quick as possible. "
+      + "Once you set it up, a button appears at the top of the travel page. "
+      + "Click it to self-hosp when you land, wait for a restock, buy your items and fly home, "
+      + "all from one button.");
+    const sellNote = Settings.get("assist_sell_extras")
+      ? tr("When you land, the button sells the packed items that the shop there also sells. "
+        + "Your trip kit is kept.")
+      : tr("When you land, the button sells the packed items that the shop there also sells. "
+        + "Your trip kit and other items to pack are kept.");
 
     el.innerHTML = `
-      <p class="o-note" style="margin:0 0 12px">This tab makes flying as safe and quick as possible.
-        Once you set it up, a button appears at the top of the travel page. Click it to self-hosp
-        when you land, wait for a restock, buy your items and fly home, all from one button.</p>
+      <p class="o-note" style="margin:0 0 12px">${Fmt.esc(intro)}</p>
       ${items}
-      <div class="o-group"><h4>Trip kit</h4>
-        <div class="o-field"><span class="o-field-label">Self-hosp item</span>
+      <div class="o-group"><h4>${Fmt.esc(tr("Trip kit"))}</h4>
+        <div class="o-field"><span class="o-field-label">${Fmt.esc(tr("Self-hosp item"))}</span>
           ${itemInput("hosp", kit.hosp, "oracle-all-items")}</div>
-        ${kit.hosp && !Settings.aimAtRestock() ? `<p class="o-note is-warn">Assist works with the start
-          of the restock window. Your landing time is set to when stock is likely there.
-          <button type="button" class="o-link" data-act="aim">Land at the start of the restock window</button></p>` : ""}
-        <div class="o-field"><span class="o-field-label">Self-hosp items to pack</span>
+        ${kit.hosp && !Settings.aimAtRestock() ? `<p class="o-note is-warn">${Fmt.esc(
+          tr("Assist works with the start of the restock window. "
+            + "Your landing time is set to when stock is likely there."))}
+          <button type="button" class="o-link" data-act="aim">${Fmt.esc(
+            tr("Land at the start of the restock window"))}</button></p>` : ""}
+        <div class="o-field"><span class="o-field-label">${Fmt.esc(tr("Self-hosp items to pack"))}</span>
           <input type="number" data-kit="hosps" min="0" max="${Settings.MAX_MEDS}" step="1"
                  value="${kit.hosps}"></div>
-        <div class="o-field"><span class="o-field-label">Med-out item</span>
+        <div class="o-field"><span class="o-field-label">${Fmt.esc(tr("Med-out item"))}</span>
           ${itemInput("med", kit.med, "oracle-all-items")}</div>
-        <div class="o-field"><span class="o-field-label">Med-out items to pack</span>
+        <div class="o-field"><span class="o-field-label">${Fmt.esc(tr("Med-out items to pack"))}</span>
           <input type="number" data-kit="meds" min="0" max="${Settings.MAX_MEDS}" step="1"
                  value="${kit.meds}"></div>
         <p class="o-note">${toggle("fork_kit_faction",
           "When you have none, take kit items from your faction's armoury")}</p>
       </div>
-      <div class="o-group"><h4>Other items to pack ${toggle("assist_sell_extras", "Sell abroad")}</h4>
+      <div class="o-group"><h4>${Fmt.esc(tr("Other items to pack"))} ${toggle("assist_sell_extras", tr("Sell abroad"))}</h4>
         ${kit.extras.length ? `<div class="o-chips">${kit.extras.map((e) => `
           <span class="o-chip is-on">${Fmt.esc(e.name)} × ${e.n}
-            <button type="button" class="o-link" data-unpack="${e.id}" aria-label="Remove">×</button>
+            <button type="button" class="o-link" data-unpack="${e.id}" aria-label="${Fmt.esc(tr("Remove"))}">×</button>
           </span>`).join("")}</div>` : ""}
-        <p class="o-note">Extra items may reduce how many items you can buy abroad.</p>
+        <p class="o-note">${Fmt.esc(tr("Extra items may reduce how many items you can buy abroad."))}</p>
         ${kit.extras.length < Settings.MAX_EXTRAS ? `<div class="o-keyform">
           <input type="text" data-extra list="oracle-all-items" autocomplete="off"
-                 placeholder="Add an item to pack">
+                 placeholder="${Fmt.esc(tr("Add an item to pack"))}">
           <input type="number" data-extra-n min="1" max="${Settings.MAX_EXTRA_COUNT}" step="1"
-                 value="1" aria-label="How many" style="width:4.5em">
-          <button type="button" class="o-btn" data-act="pack">Add</button></div>` : ""}
+                 value="1" aria-label="${Fmt.esc(tr("How many"))}" style="width:4.5em">
+          <button type="button" class="o-btn" data-act="pack">${Fmt.esc(tr("Add"))}</button></div>` : ""}
       </div>
-      <div class="o-group"><h4>Items to sell abroad</h4>
-        <p class="o-note">When you land, the button sells the packed items that the shop there
-          also sells. ${Settings.get("assist_sell_extras") ? "Your trip kit is kept."
-            : "Your trip kit and other items to pack are kept."}</p>
-        <p class="o-note">${toggle("assist_export", "Pack the best export for your destination")}</p>
+      <div class="o-group"><h4>${Fmt.esc(tr("Items to sell abroad"))}</h4>
+        <p class="o-note">${Fmt.esc(sellNote)}</p>
+        <p class="o-note">${toggle("assist_export", tr("Pack the best export for your destination"))}</p>
       </div>
-      <div class="o-group"><h4>Buy list</h4>
-        ${CashWarning.warning(track)}
-        ${track.length ? `<div class="o-chips">${track.map((ref, i) => `
-          <span class="o-chip is-on">${i + 1}. ${Fmt.esc(ref.name)}${!best && picked.some((p) => p.id === ref.id) ? `
-            ${i > 0 ? `<button type="button" class="o-link" data-up="${ref.id}" aria-label="Move up">↑</button>` : ""}
-            <button type="button" class="o-link" data-drop="${ref.id}" aria-label="Remove">×</button>` : ""}
+      <div class="o-group"><h4>${Fmt.esc(tr("Buy list"))}</h4>
+        ${CashWarning.warning(Assist.tracked())}
+        ${manual.length ? `<div class="o-chips">${manual.map((ref, i) => `
+          <span class="o-chip is-on">${i + 1}. ${Fmt.esc(ref.name)}${picked.some((p) => p.id === ref.id) ? `
+            ${i > 0 ? `<button type="button" class="o-link" data-up="${ref.id}" aria-label="${Fmt.esc(tr("Move up"))}">↑</button>` : ""}
+            <button type="button" class="o-link" data-drop="${ref.id}" aria-label="${Fmt.esc(tr("Remove"))}">×</button>` : ""}
           </span>`).join("")}</div>` : ""}
-        <p class="o-note">${best
-          ? "The most profitable items of the country you fly to. Your own list is kept for when this is off."
+        <p class="o-note">${Fmt.esc(allBest
+          ? tr("Kept for countries where Buy the best items is off.")
           : picked.length
-            ? "The first item in stock is bought first. Your plan's item comes after your own."
-            : track.length ? "This is your plan's item. Add items to buy others."
-                           : "Add the items you fly for."}</p>
-        ${!best && picked.length < Settings.MAX_TRACKED ? `<div class="o-keyform">
+            ? tr("The first item in stock is bought first. Your plan's item comes after your own.")
+            : manual.length ? tr("This is your plan's item. Add items to buy others.")
+                            : tr("Add the items you fly for."))}</p>
+        ${picked.length < Settings.MAX_TRACKED ? `<div class="o-keyform">
           <input type="text" data-track list="oracle-abroad-items" autocomplete="off"
-                 placeholder="Add an item sold abroad">
-          <button type="button" class="o-btn" data-act="track">Add</button></div>` : ""}
-        <p class="o-note">${toggle("assist_auto_track", "Buy the best items")}
-          ${Assist.bestOn() && !best ? "<br>The list is set when you pick a destination." : ""}</p>
-        ${Assist.bestOn() ? `<div class="o-field"><span class="o-field-label">How many best items</span>
-          <input type="number" data-best-n min="1" max="${Settings.MAX_TRACKED}" step="1"
-                 value="${Settings.get("assist_best_n")}"></div>` : ""}
+                 placeholder="${Fmt.esc(tr("Add an item sold abroad"))}">
+          <button type="button" class="o-btn" data-act="track">${Fmt.esc(tr("Add"))}</button></div>` : ""}
+        <p class="o-note">${toggle("assist_auto_track", tr("Buy the best items"))}</p>
+        ${bestOn ? `<div class="o-field"><span class="o-field-label">${Fmt.esc(tr("How many best items"))}</span>
+          <input type="number" data-best-n min="1" max="${Settings.MAX_BEST_N}" step="1"
+                 value="${Settings.get("assist_best_n")}"></div>
+          <p class="o-note">${Fmt.esc(tr("Best items in"))}${bestCountries.length < Data.codes().length
+            ? ` <button type="button" class="o-link" data-act="best-all">${Fmt.esc(tr("Select all"))}</button>` : ""}${bestCountries.length
+            ? ` <button type="button" class="o-link" data-act="best-clear">${Fmt.esc(tr("Clear"))}</button>` : ""}</p>
+          <div class="o-chips">${Data.list().map((c) => `
+            <button type="button" class="o-chip${bestCountries.includes(c.code) ? " is-on" : ""}"
+                    data-best-country="${c.code}">${Flags.place(c.code)}</button>`).join("")}</div>
+          <p class="o-note">${Fmt.esc(tr("None selected means every country. Other countries use your buy list."))}</p>
+          ${bestActive && bestItems.length
+            ? `<p class="o-note">${Fmt.esc(tr("In {country}: {items}.", {
+              country: Data.name(bestCode),
+              items: bestItems.map((r) => r.name).join(", "),
+            }))}</p>`
+            : !bestCode ? `<p class="o-note">${Fmt.esc(tr("Pick a destination to see its best items."))}</p>` : ""}` : ""}
       </div>
       ${catalogue ? options("oracle-all-items", false) + options("oracle-abroad-items", true) : ""}`;
     wire(el);
@@ -12127,7 +13724,7 @@ const ViewAssist = (() => {
     const ids = [next.hosp, next.med].filter(Boolean).map((r) => r.id)
       .concat(next.extras.map((e) => e.id));
     if (new Set(ids).size !== ids.length) {
-      tell("Each item can be in the kit once.", "warn");
+      tell(tr("Each item can be in the kit once."), "warn");
       Panel.refresh("assist", true);
       return;
     }
@@ -12141,9 +13738,9 @@ const ViewAssist = (() => {
     const name = input ? input.value : "";
     if (!name.trim()) return;
     const hit = find(name, true);
-    if (!hit) { tell("No item sold abroad is named " + name.trim() + ".", "warn"); return; }
+    if (!hit) { tell(tr("No item sold abroad is named {name}.", { name: name.trim() }), "warn"); return; }
     if (Settings.get("assist_track").some((r) => r.id === hit.id)) {
-      tell(hit.name + " is already on your buy list.", "warn");
+      tell(tr("{name} is already on your buy list.", { name: hit.name }), "warn");
       return;
     }
     Settings.set("assist_track", [...Settings.get("assist_track"), { id: hit.id, name: hit.name }]);
@@ -12156,10 +13753,10 @@ const ViewAssist = (() => {
     const name = input ? input.value : "";
     if (!name.trim()) return;
     const hit = find(name, false);
-    if (!hit) { tell("No item is named " + name.trim() + ".", "warn"); return; }
+    if (!hit) { tell(tr("No item is named {name}.", { name: name.trim() }), "warn"); return; }
     const n = Math.round(Number(el.querySelector("[data-extra-n]").value));
     if (!(n >= 1 && n <= Settings.MAX_EXTRA_COUNT)) {
-      tell("Pack between 1 and " + Settings.MAX_EXTRA_COUNT + ".", "warn");
+      tell(tr("Pack between 1 and {max}.", { max: Settings.MAX_EXTRA_COUNT }), "warn");
       return;
     }
     const extras = Settings.get("assist_kit").extras;
@@ -12172,7 +13769,7 @@ const ViewAssist = (() => {
         const slot = input.dataset.kit;
         if (!input.value.trim()) { setKit({ [slot]: null }); return; }
         const hit = find(input.value, false);
-        if (!hit) { tell("No item is named " + input.value.trim() + ".", "warn"); return; }
+        if (!hit) { tell(tr("No item is named {name}.", { name: input.value.trim() }), "warn"); return; }
         setKit({ [slot]: { id: hit.id, name: hit.name } });
       });
     }
@@ -12180,11 +13777,21 @@ const ViewAssist = (() => {
     if (bestN) {
       bestN.addEventListener("change", () => {
         const n = Math.round(Number(bestN.value));
-        if (!(n >= 1 && n <= Settings.MAX_TRACKED)) {
-          tell("Pick between 1 and " + Settings.MAX_TRACKED + ".", "warn");
+        if (!(n >= 1 && n <= Settings.MAX_BEST_N)) {
+          tell(tr("Pick between 1 and {max}.", { max: Settings.MAX_BEST_N }), "warn");
           return;
         }
         Settings.set("assist_best_n", n);
+        Assist.paint();
+        Panel.refresh("assist", true);
+      });
+    }
+    for (const btn of el.querySelectorAll("[data-best-country]")) {
+      btn.addEventListener("click", () => {
+        const code = btn.dataset.bestCountry;
+        const cur = Settings.get("assist_best_countries");
+        const next = cur.includes(code) ? cur.filter((c) => c !== code) : [...cur, code];
+        Settings.set("assist_best_countries", next);
         Assist.paint();
         Panel.refresh("assist", true);
       });
@@ -12222,10 +13829,20 @@ const ViewAssist = (() => {
       btn.addEventListener("click", () => {
         if (btn.dataset.act === "track") addTracked(el);
         if (btn.dataset.act === "pack") addExtra(el);
+        if (btn.dataset.act === "best-all") {
+          Settings.set("assist_best_countries", Data.codes());
+          Assist.paint();
+          Panel.refresh("assist", true);
+        }
+        if (btn.dataset.act === "best-clear") {
+          Settings.set("assist_best_countries", []);
+          Assist.paint();
+          Panel.refresh("assist", true);
+        }
         if (btn.dataset.act === "retry") { error = null; loadCatalogue(); }
         if (btn.dataset.act === "aim") {
           Settings.set("landing_aim", "restock");
-          if (Trip.get().active) tell("Re-plan to use the new landing time.");
+          if (Trip.get().active) tell(tr("Re-plan to use the new landing time."));
           Panel.refresh("assist", true);
         }
       });
@@ -12255,6 +13872,10 @@ const ViewAssist = (() => {
 
 const ViewHistory = (() => {
   "use strict";
+
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
+  const loc = () => (typeof I18n !== "undefined" ? I18n.locale() : []);
 
   const RANGES = [[7, "7 days"], [30, "30 days"], [90, "90 days"], [365, "1 year"]];
   const RANGE_KEY = "history_range";
@@ -12313,15 +13934,15 @@ const ViewHistory = (() => {
   }
 
   const dayLabel = (iso) => new Date(iso + "T00:00:00Z")
-    .toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" });
+    .toLocaleDateString(loc(), { month: "short", day: "numeric", timeZone: "UTC" });
 
   function whenLabel(ms) {
     const d = new Date(ms);
     const today = new Date();
     const yesterday = new Date(today.getTime() - 86_400_000);
     const same = (a, b) => a.toDateString() === b.toDateString();
-    const day = same(d, today) ? "Today" : same(d, yesterday) ? "Yesterday"
-      : d.toLocaleDateString([], { weekday: "short" });
+    const day = same(d, today) ? tr("Today") : same(d, yesterday) ? tr("Yesterday")
+      : d.toLocaleDateString(loc(), { weekday: "short" });
     return day + " " + Fmt.clock(ms);
   }
 
@@ -12337,7 +13958,7 @@ const ViewHistory = (() => {
     for (let end = days.length; end > 0; end -= 7) {
       const chunk = days.slice(Math.max(0, end - 7), end);
       out.unshift({
-        label: "Week of " + dayLabel(chunk[0].day),
+        label: tr("Week of {day}", { day: dayLabel(chunk[0].day) }),
         profit: chunk.reduce((n, d) => n + d.profit, 0),
         legs: chunk.reduce((n, d) => n + d.legs, 0),
       });
@@ -12345,7 +13966,7 @@ const ViewHistory = (() => {
     return out;
   }
 
-  const runs = (n) => n + (n === 1 ? " run" : " runs");
+  const runs = (n) => Fmt.plural(n, "run");
 
   function readout(b) {
     return `<b>${Fmt.esc(b.label)}</b><span>${Fmt.money(b.profit)}</span>`
@@ -12374,14 +13995,15 @@ const ViewHistory = (() => {
     const hits = bars.map((b, i) => `<rect class="o-hist-hit" data-i="${i}" x="${(i * slot).toFixed(2)}"
       y="0" width="${slot.toFixed(2)}" height="${H}"/>`).join("");
     const mid = bars[Math.floor((bars.length - 1) / 2)];
+    const title = data.days > WEEKLY_AFTER ? tr("Profit per week") : tr("Profit per day");
     return `<section class="o-hist-card">
-      <div class="o-hist-head"><h4>Profit per ${data.days > WEEKLY_AFTER ? "week" : "day"}</h4>
-        <span class="o-hist-dim">Torn time</span></div>
+      <div class="o-hist-head"><h4>${Fmt.esc(title)}</h4>
+        <span class="o-hist-dim">${Fmt.esc(tr("Torn time"))}</span></div>
       <div class="o-hist-readout" aria-live="polite">${readout(bars[focus])}</div>
       <div class="o-hist-plot">
         <span class="o-hist-max">${Fmt.money(top)}</span>
         <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"
-          aria-label="Profit per ${data.days > WEEKLY_AFTER ? "week" : "day"}">
+          aria-label="${Fmt.esc(title)}">
           <line class="o-hist-grid" x1="0" x2="${W}" y1="0.5" y2="0.5"/>
           <line class="o-hist-zero" x1="0" x2="${W}" y1="${zero.toFixed(2)}" y2="${zero.toFixed(2)}"/>
           ${rects}${hits}
@@ -12406,18 +14028,23 @@ const ViewHistory = (() => {
     if (t.prev_profit !== null && t.prev_profit !== undefined && t.prev_profit !== 0) {
       const pct = Math.round((t.profit - t.prev_profit) / Math.abs(t.prev_profit) * 100);
       tone = pct >= 0 ? "go" : "bad";
-      change = (pct >= 0 ? "Up " : "Down ") + Math.abs(pct) + "% on the "
-        + (data.days === 7 ? "week" : data.days + " days") + " before";
+      const pctAbs = Math.abs(pct);
+      change = data.days === 7
+        ? (pct >= 0 ? tr("Up {pct}% on the week before", { pct: pctAbs })
+          : tr("Down {pct}% on the week before", { pct: pctAbs }))
+        : (pct >= 0 ? tr("Up {pct}% on the {days} days before", { pct: pctAbs, days: data.days })
+          : tr("Down {pct}% on the {days} days before", { pct: pctAbs, days: data.days }));
     }
-    const misses = [t.missed ? t.missed + " missed" : null,
-                    t.unconfirmed ? t.unconfirmed + " not confirmed" : null].filter(Boolean);
+    const misses = [t.missed ? tr("{n} missed", { n: t.missed }) : null,
+                    t.unconfirmed ? tr("{n} not confirmed", { n: t.unconfirmed }) : null].filter(Boolean);
     return `<div class="o-hist-tiles">
-      ${tile("Profit", Fmt.money(t.profit), change || "Spent " + Fmt.money(t.spend), tone)}
-      ${tile("Runs", String(t.legs), misses.join(", ") || "None missed")}
-      ${tile("Per flight hour", t.per_hour === null ? "—" : Fmt.money(t.per_hour),
-             t.air_ms ? Fmt.duration(t.air_ms) + " in the air" : "")}
-      ${tile("Per item", t.per_item === null ? "—" : Fmt.money(t.per_item),
-             t.units.toLocaleString() + " items bought")}
+      ${tile(Fmt.esc(tr("Profit")), Fmt.money(t.profit),
+             Fmt.esc(change || tr("Spent {amount}", { amount: Fmt.money(t.spend) })), tone)}
+      ${tile(Fmt.esc(tr("Runs")), String(t.legs), Fmt.esc(misses.join(", ") || tr("None missed")))}
+      ${tile(Fmt.esc(tr("Per flight hour")), t.per_hour === null ? "—" : Fmt.money(t.per_hour),
+             t.air_ms ? Fmt.esc(tr("{dur} in the air", { dur: Fmt.duration(t.air_ms) })) : "")}
+      ${tile(Fmt.esc(tr("Per item")), t.per_item === null ? "—" : Fmt.money(t.per_item),
+             Fmt.esc(tr("{n} items bought", { n: t.units.toLocaleString() })))}
     </div>`;
   }
 
@@ -12439,73 +14066,85 @@ const ViewHistory = (() => {
     const list = data.recent || [];
     if (!list.length) return "";
     const shown = allRecent ? list : list.slice(0, RECENT_SHOWN);
-    const what = (r) => r.status === "unconfirmed" ? "Not confirmed"
+    const what = (r) => r.status === "unconfirmed" ? Fmt.esc(tr("Not confirmed"))
       : r.items.length ? r.items.map((i) => i.units + " " + Fmt.esc(i.name)).join(" + ")
-        : "Nothing bought";
+        : Fmt.esc(tr("Nothing bought"));
     return `<section class="o-hist-card">
-      <div class="o-hist-head"><h4>Last 7 days</h4>
-        <span class="o-hist-dim">${runs(list.length)}</span></div>
+      <div class="o-hist-head"><h4>${Fmt.esc(tr("Last 7 days"))}</h4>
+        <span class="o-hist-dim">${Fmt.esc(runs(list.length))}</span></div>
       ${shown.map((r) => `<div class="o-hist-run${r.status === "done" ? "" : " is-" + r.status}">
         <span class="o-hist-when">${Fmt.esc(whenLabel(r.home_at))}</span>
         <span class="o-hist-name">${Flags.place(r.country)}<span class="o-sub">${what(r)}</span></span>
         <b class="o-hist-val">${r.status === "unconfirmed" ? "—" : Fmt.money(r.profit)}</b>
       </div>`).join("")}
       ${list.length > RECENT_SHOWN ? `<button type="button" class="o-link o-hist-more" data-act="more">${
-        allRecent ? "Show fewer" : "Show all " + list.length}</button>` : ""}
+        Fmt.esc(allRecent ? tr("Show fewer") : tr("Show all {n}", { n: list.length }))}</button>` : ""}
     </section>`;
   }
 
   function foot(data) {
     const since = data.first_at
-      ? "Saved since " + new Date(data.first_at).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) + ". "
+      ? tr("Saved since {date}.", {
+        date: new Date(data.first_at).toLocaleDateString(loc(), { month: "short", day: "numeric", year: "numeric" }),
+      }) + " "
       : "";
     const ask = !data.first_at ? "" : confirming
-      ? `<div class="o-hist-confirm"><span>Delete every saved run? This cannot be undone.</span>
+      ? `<div class="o-hist-confirm"><span>${Fmt.esc(tr("Delete every saved run? This cannot be undone."))}</span>
           <span class="o-acts"><button type="button" class="o-btn is-danger" data-act="delete-yes"
-            ${deleting ? "disabled" : ""}>${deleting ? '<span class="o-spin" aria-hidden="true"></span>Deleting' : "Delete"}</button>
-          <button type="button" class="o-btn" data-act="delete-no" ${deleting ? "disabled" : ""}>Cancel</button></span></div>`
-      : '<button type="button" class="o-link" data-act="delete">Delete trip history</button>';
-    return `<div class="o-hist-foot"><p class="o-note">${since}Profit is the margin expected when you bought.
-      Runs are kept for one year.</p>${ask}</div>`;
+            ${deleting ? "disabled" : ""}>${deleting
+              ? '<span class="o-spin" aria-hidden="true"></span>' + Fmt.esc(tr("Deleting"))
+              : Fmt.esc(tr("Delete"))}</button>
+          <button type="button" class="o-btn" data-act="delete-no" ${deleting ? "disabled" : ""}>${
+            Fmt.esc(tr("Cancel"))}</button></span></div>`
+      : `<button type="button" class="o-link" data-act="delete">${Fmt.esc(tr("Delete trip history"))}</button>`;
+    return `<div class="o-hist-foot"><p class="o-note">${Fmt.esc(since
+      + tr("Profit is the margin expected when you bought. Runs are kept for one year."))}</p>${ask}</div>`;
   }
 
   function empty(text, retry) {
     return `<div class="o-empty"><p>${text}</p>${retry
-      ? '<button type="button" class="o-btn" data-act="retry">Try again</button>' : ""}</div>`;
+      ? `<button type="button" class="o-btn" data-act="retry">${Fmt.esc(tr("Try again"))}</button>` : ""}</div>`;
   }
 
   function body() {
-    if (!Oracle.haveToken()) return empty("Trip history needs a Torn Oracle account. Set one up in Settings.");
+    if (!Oracle.haveToken()) {
+      return empty(Fmt.esc(tr("Trip history needs a Torn Oracle account. Set one up in Settings.")));
+    }
     const entry = cache[range];
     if (!entry) {
       return error ? empty(Fmt.esc(error), true)
-        : empty('<span class="o-spin" aria-hidden="true"></span>Loading your runs');
+        : empty('<span class="o-spin" aria-hidden="true"></span>' + Fmt.esc(tr("Loading your runs")));
     }
     const data = entry.data;
     if (!data.totals.legs) {
       const off = data.keep === false;
-      return empty(off ? "Trip history is off. Turn on Keep trip history in Settings, Options."
-        : data.first_at ? "No runs in this period."
-          : "No runs saved yet. Your runs show up here after you fly them.")
+      return empty(Fmt.esc(off
+        ? tr("Trip history is off. Turn on Keep trip history in Settings, Options.")
+        : data.first_at ? tr("No runs in this period.")
+          : tr("No runs saved yet. Your runs show up here after you fly them.")))
         + foot(data);
     }
     return tiles(data) + chart(data)
-      + bars("By country", data.by_country, (r) => Flags.place(r.country),
-             (r) => runs(r.legs) + ", " + r.units.toLocaleString() + " items")
-      + bars("Top items", data.by_item, (r) => Fmt.esc(r.name),
-             (r) => r.units.toLocaleString() + " bought")
+      + bars(Fmt.esc(tr("By country")), data.by_country, (r) => Flags.place(r.country),
+             (r) => Fmt.esc(tr("{runs}, {items}", {
+               runs: runs(r.legs), items: Fmt.plural(r.units, "item"),
+             })))
+      + bars(Fmt.esc(tr("Top items")), data.by_item, (r) => Fmt.esc(r.name),
+             (r) => Fmt.esc(tr("{n} bought", { n: r.units.toLocaleString() })))
       + recent(data) + foot(data)
-      + (data.keep === false ? '<p class="o-note is-warn">Trip history is off. New runs are not saved.</p>' : "");
+      + (data.keep === false
+        ? `<p class="o-note is-warn">${Fmt.esc(tr("Trip history is off. New runs are not saved."))}</p>` : "");
   }
 
   function top() {
     const entry = cache[range];
-    const status = loading && entry ? '<span class="o-spin" aria-hidden="true"></span>Updating'
-      : entry ? "Updated " + Fmt.ago(Date.now() - entry.at) : "";
+    const status = loading && entry
+      ? '<span class="o-spin" aria-hidden="true"></span>' + Fmt.esc(tr("Updating"))
+      : entry ? Fmt.esc(tr("Updated {ago}", { ago: Fmt.ago(Date.now() - entry.at) })) : "";
     return `<div class="o-hist-top">
       <div class="o-chips" role="tablist">${RANGES.map(([d, label]) => `<button type="button"
         class="o-chip${d === range ? " is-on" : ""}" role="tab" aria-selected="${d === range}"
-        data-range="${d}">${label}</button>`).join("")}</div>
+        data-range="${d}">${Fmt.esc(tr(label))}</button>`).join("")}</div>
       <span class="o-hist-dim">${status}</span>
     </div>`;
   }
@@ -12535,7 +14174,7 @@ const ViewHistory = (() => {
       await Oracle.historyDelete();
       for (const k of Object.keys(cache)) delete cache[k];
       confirming = false;
-      tell("Trip history deleted.");
+      tell(tr("Trip history deleted."));
       load(true);
     } catch (err) {
       tell(err.message, "bad");
@@ -12631,6 +14270,10 @@ const News = (() => {
 const ViewNews = (() => {
   "use strict";
 
+  const tr = (en, v) => (typeof I18n !== "undefined" ? I18n.t(en, v)
+    : v ? en.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : "")) : en);
+  const loc = () => (typeof I18n !== "undefined" ? I18n.locale() : []);
+
   const freshNow = new Set();
   const opened = new Set();
 
@@ -12666,13 +14309,13 @@ const ViewNews = (() => {
     const notices = News.list();
     el.innerHTML = notices.length ? notices.map((n) => `
       <article class="o-notice">
-        <h4>${Fmt.esc(n.title)}${freshNow.has(n.id) ? ' <span class="o-new">New</span>' : ""}</h4>
-        <div class="o-notice-when">${Fmt.esc(new Date(n.created_at).toLocaleDateString())}</div>
+        <h4>${Fmt.esc(n.title)}${freshNow.has(n.id) ? ` <span class="o-new">${Fmt.esc(tr("New"))}</span>` : ""}</h4>
+        <div class="o-notice-when">${Fmt.esc(new Date(n.created_at).toLocaleDateString(loc()))}</div>
         <div class="o-notice-body${isLong(n.body) && !opened.has(n.id) ? " is-clamped" : ""}">${body(n.body)}</div>
         ${isLong(n.body) ? `<button type="button" class="o-link" data-more="${Fmt.esc(String(n.id))}">${
-          opened.has(n.id) ? "Show less" : "Read more"}</button>` : ""}
+          Fmt.esc(opened.has(n.id) ? tr("Show less") : tr("Read more"))}</button>` : ""}
       </article>`).join("")
-      : '<div class="o-empty"><p>No announcements.</p></div>';
+      : `<div class="o-empty"><p>${Fmt.esc(tr("No announcements."))}</p></div>`;
     for (const btn of el.querySelectorAll("[data-more]")) {
       btn.addEventListener("click", () => {
         const n = notices.find((x) => String(x.id) === btn.dataset.more);
@@ -13450,6 +15093,12 @@ Env.ready().then(function boot() {
     }
     if (name === "torn_key") Tracker.poke();
     if (name === "clock_24h" || name === "minimal") Panel.applyTheme();
+    if (name === "lang") {
+      Panel.relabel();
+      Panel.paintHead();
+      Panel.refresh(undefined, true);
+      Assist.paint();
+    }
     if (name === "oracle_token") {
       Account.forget();
       Account.load(true);
@@ -13563,15 +15212,24 @@ Env.ready().then(function boot() {
       const short = !!run && run.cost > 0 && cash !== null && cash < run.cost;
       const lines = [];
       if (short) {
-        lines.push("You have " + Fmt.money(cash) + " on hand. " + run.units + "x " + run.name
-                   + " costs " + Fmt.money(run.cost) + ".");
+        lines.push(I18n.t("You have {cash} on hand. {units}x {name} costs {cost}.", {
+          cash: Fmt.money(cash),
+          units: run.units,
+          name: run.name,
+          cost: Fmt.money(run.cost),
+        }));
       }
       if (Settings.get("confirm_travel")) {
         lines.push(planned && planned.country !== code
-          ? "Your plan flies to " + Data.name(planned.country) + ", not " + Data.name(code) + "."
-          : "Are you sure you want to travel to " + Data.name(code) + "?");
+          ? I18n.t("Your plan flies to {planned}, not {picked}.", {
+            planned: Data.name(planned.country),
+            picked: Data.name(code),
+          })
+          : I18n.t("Are you sure you want to travel to {country}?", { country: Data.name(code) }));
       }
-      return lines.length ? { lines, warn: short, confirm: short ? "Travel anyway" : "Confirm travel" } : null;
+      return lines.length
+        ? { lines, warn: short, confirm: I18n.t(short ? "Travel anyway" : "Confirm travel") }
+        : null;
     });
 
     let inventoryReads = 0;
