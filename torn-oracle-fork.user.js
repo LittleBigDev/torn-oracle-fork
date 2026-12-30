@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.30-fork.1
+// @version      2.6.31-fork.1
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
-// @description  Fork de Torn Oracle: Travel 2.6.30 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
+// @description  Fork de Torn Oracle: Travel 2.6.31 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
 // @author       Ruinbringer
 // @license      GPL-3.0-only
 // @supportURL   https://discord.gg/uCkYscEJzr
@@ -2221,7 +2221,7 @@ const Oracle = (() => {
   const HOST = "https://torn-oracle.duckdns.org";
   const PREFIX = "/api/v1";
 
-  const SCRIPT_VERSION = "2.6.30";
+  const SCRIPT_VERSION = "2.6.31";
 
   let backoffUntil = 0;
   let consecutiveFailures = 0;
@@ -3818,6 +3818,8 @@ const Trip = (() => {
     s.legs = plan.legs.slice();
     s.runtime = runtime;
     s.active = true;
+    const activeRt = s.runtime[s.cursor];
+    if (activeRt && activeRt.status !== "pending") s.free = null;
     catchUp(s);
     revision += 1;
     save();
@@ -4051,6 +4053,8 @@ const Trip = (() => {
   function handle(kind, obs, now, live) {
     const s = get();
     const i = currentIndex();
+    const started = i >= 0 && s.runtime[i].status !== "pending";
+    if (started && s.free) s.free = null;
 
     if (s.free && kind === "landed") {
       s.free.rt.status = "abroad";
@@ -4063,8 +4067,6 @@ const Trip = (() => {
       finishFree(obs, now, live);
       return [];
     }
-
-    const started = i >= 0 && s.runtime[i].status !== "pending";
 
     if (kind === "departed") {
       if (i < 0) {
@@ -8244,7 +8246,7 @@ const Panel = (() => {
       ev.stopPropagation();
       Tracker.poke();
       fetchData(true);
-      renderCurrent();
+      renderCurrent(true);
     });
     root.querySelector('[data-act="lang"]').addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -8385,6 +8387,12 @@ const Panel = (() => {
   }
 
   let scrollHides = false;
+  let scrollAt = 0;
+  const SCROLL_SETTLE_MS = 600;
+
+  function scrolling() {
+    return scrollAt > 0 && Date.now() - scrollAt < SCROLL_SETTLE_MS;
+  }
 
   function wireTips(host) {
     adoptTitles(host);
@@ -8403,10 +8411,15 @@ const Panel = (() => {
     host.addEventListener("pointerout", (ev) => {
       if (tipFor && !tipFor.contains(ev.relatedTarget)) hideTip();
     });
-    host.addEventListener("pointerdown", hideTip);
+    host.addEventListener("pointerdown", () => {
+      scrollAt = 0;
+      hideTip();
+    });
     if (scrollHides) return;
     scrollHides = true;
-    window.addEventListener("scroll", hideTip, { passive: true, capture: true });
+    const onScroll = () => { scrollAt = Date.now(); hideTip(); };
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    window.addEventListener("touchmove", () => { scrollAt = Date.now(); }, { passive: true, capture: true });
   }
 
   const FLASH_MS = 4000;
@@ -8450,7 +8463,7 @@ const Panel = (() => {
     const next = !root.classList.contains("o-collapsed");
     applyCollapsed(next);
     Settings.set("collapsed", next);
-    if (!next) { renderCurrent(); fetchData(false); }
+    if (!next) { renderCurrent(true); fetchData(false); }
   }
 
   function show(id) {
@@ -8464,7 +8477,7 @@ const Panel = (() => {
     for (const pane of bodyEl.querySelectorAll(".o-pane")) {
       pane.classList.toggle("is-on", pane.dataset.view === view.id);
     }
-    renderCurrent();
+    renderCurrent(true);
     fetchData(false);
   }
 
@@ -8488,13 +8501,20 @@ const Panel = (() => {
     if (!current || !root || root.classList.contains("o-collapsed")) return;
     const pane = paneFor(current.id);
     if (!pane) return;
-    if (!force && typingIn(pane)) { pendingRender = true; return; }
+    if (!force && (typingIn(pane) || scrolling())) { pendingRender = true; return; }
     pendingRender = false;
     hideTip();
     const across = [...pane.querySelectorAll(".o-scroll")].map((el) => el.scrollLeft);
+    const page = document.scrollingElement || document.documentElement;
+    const y = page ? page.scrollTop : window.scrollY;
     try { current.render(pane); }
     catch (e) { Env.log.error("render " + current.id + " failed", e); }
     pane.querySelectorAll(".o-scroll").forEach((el, i) => { if (across[i]) el.scrollLeft = across[i]; });
+    const nowY = page ? page.scrollTop : window.scrollY;
+    if (nowY !== y) {
+      if (page) page.scrollTop = y;
+      if (window.scrollY !== y) window.scrollTo(window.scrollX, y);
+    }
   }
 
   function refresh(id, force) {
@@ -8634,7 +8654,7 @@ const Panel = (() => {
       if (tipFor && !tipFor.isConnected) hideTip();
       if (!current || !root || root.classList.contains("o-collapsed")) return;
       const pane = paneFor(current.id);
-      if (pendingRender && pane && !typingIn(pane)) renderCurrent();
+      if (pendingRender && pane && !typingIn(pane) && !scrolling()) renderCurrent();
       if (pane && current.tick) {
         try { current.tick(pane); } catch {}
       }
@@ -12107,15 +12127,19 @@ const ViewExports = (() => {
   let refining = false;
   let error = null;
   let failedAt = 0;
+  let lowestRef = null;
+  let lastEl = null;
+  let lastHtml = null;
   const folded = new Set(Env.read(FOLD_KEY, []));
 
   async function load(force) {
     if (!Oracle.haveToken() || loading) return;
     if (!force && data && Date.now() - data.at < 45_000) return;
     if (!force && Date.now() - failedAt < 60_000) return;
+    const hadError = error !== null;
     loading = true;
     error = null;
-    Panel.refresh("exports");
+    if (!data || hadError) Panel.refresh("exports");
     try {
       const payload = await Oracle.exports();
       data = { offers: payload.offers || [], at: Date.now() };
@@ -12138,18 +12162,24 @@ const ViewExports = (() => {
   async function refine() {
     if (refining || !data) return;
     refining = true;
+    let updated = false;
     try {
-      if (await Bazaar.lowest()) repaint();
+      const lowMap = await Bazaar.lowest();
+      if (lowMap && lowMap !== lowestRef) {
+        lowestRef = lowMap;
+        repaint();
+      }
       const ids = [...new Set(data.offers.filter((o) => {
         const low = Bazaar.lowestOf(o.item_id);
         return low !== null && low < o.pays && !Bazaar.cached(o.item_id);
       }).map((o) => o.item_id))];
       for (const id of ids) {
         if (Bazaar.refused() || !Env.visible()) break;
-        if (await Bazaar.book(id)) repaint();
+        if (await Bazaar.book(id)) updated = true;
       }
     } finally {
       refining = false;
+      if (updated) repaint();
     }
   }
 
@@ -12215,18 +12245,25 @@ const ViewExports = (() => {
       </button></td></tr>`;
   }
 
+  function paint(el, html) {
+    if (el === lastEl && html === lastHtml && el.firstChild) return false;
+    lastEl = el;
+    lastHtml = html;
+    el.innerHTML = html;
+    return true;
+  }
+
   function render(el) {
     if (!Oracle.haveToken()) {
-      el.innerHTML = Gate.account(tr("see what foreign shops pay"));
-      Gate.wire(el);
+      if (paint(el, Gate.account(tr("see what foreign shops pay")))) Gate.wire(el);
       return;
     }
-    if (loading && !data) { el.innerHTML = `<div class="o-empty">${Fmt.esc(tr("Reading the shops…"))}</div>`; return; }
-    if (error) { el.innerHTML = `<div class="o-note is-warn">${Fmt.esc(error)}</div>`; return; }
-    if (!data) { el.innerHTML = `<div class="o-empty">${Fmt.esc(tr("Nothing loaded yet."))}</div>`; load(); return; }
+    if (loading && !data) { paint(el, `<div class="o-empty">${Fmt.esc(tr("Reading the shops…"))}</div>`); return; }
+    if (error) { paint(el, `<div class="o-note is-warn">${Fmt.esc(error)}</div>`); return; }
+    if (!data) { paint(el, `<div class="o-empty">${Fmt.esc(tr("Nothing loaded yet."))}</div>`); load(); return; }
     const rows = priceRows();
     if (!rows.length) {
-      el.innerHTML = `<div class="o-empty">${Fmt.esc(tr("No foreign shop pays more than bazaars charge in Torn right now."))}</div>`;
+      paint(el, `<div class="o-empty">${Fmt.esc(tr("No foreign shop pays more than bazaars charge in Torn right now."))}</div>`);
       return;
     }
     const cap = Settings.get("capacity");
@@ -12258,18 +12295,19 @@ const ViewExports = (() => {
     const fallback = rows.some((r) => r.market)
       ? `<div class="o-note is-warn">${Fmt.esc(tr("Bazaars cannot be read right now. Items without bazaar prices use Torn's market value."))}</div>`
       : "";
-    el.innerHTML = `${fallback}${head}<div class="o-scroll"><table>
+    const html = `${fallback}${head}<div class="o-scroll"><table>
         <thead><tr><th>${Fmt.esc(tr("Item"))}</th><th class="num">${Fmt.esc(tr("Shop pays"))}</th>
           <th class="num">${Fmt.esc(tr("Profit"))}</th>
           <th class="num" title="${Fmt.esc(tr("Units under the shop price in the 10 cheapest bazaar listings"))}">${Fmt.esc(tr("Listed"))}</th></tr></thead>
         <tbody>${body}</tbody></table></div>
       <div class="o-note">${Fmt.esc(tr("Buy from bazaars in Torn and sell to the shop abroad. Bazaar price is the average of the 5 cheapest listings on TornW3B."))}</div>`;
+    if (!paint(el, html)) return;
     for (const btn of el.querySelectorAll('[data-act="fold"]')) {
       btn.addEventListener("click", () => {
         const code = btn.dataset.country;
         if (!folded.delete(code)) folded.add(code);
         Env.write(FOLD_KEY, [...folded]);
-        Panel.refresh("exports");
+        Panel.refresh("exports", true);
       });
     }
   }
@@ -12941,9 +12979,10 @@ const Assist = (() => {
     const kit = f.kit || { hosp: null, hosps: 0, med: null, meds: 0, extras: [] };
 
     const buys = f.mode === "abroad" ? new Set(f.buys || []) : null;
+    const wanted = f.mode === "abroad" ? new Set((f.track || []).map((r) => r.id)) : null;
     const worn = (ref) => (f.equipped || []).filter((n) => n === ref.name).length;
     const selling = (f.sell || [])
-      .filter((ref) => !buys || buys.has(ref.id))
+      .filter((ref) => (!buys || buys.has(ref.id)) && (!wanted || !wanted.has(ref.id)))
       .map((ref) => ({ ref, n: count(ref) - worn(ref) }))
       .filter((x) => x.n > 0);
     const toSell = selling.reduce((sum, x) => sum + x.n, 0);
@@ -13277,7 +13316,9 @@ const Assist = (() => {
       Panel.refresh("plan");
     }
     if (res.ok) {
-      if (step.act === "buy") markVisit({ bought: true });
+      if (step.act === "buy") {
+        markVisit({ bought: true, sell: (visit().sell || []).filter((r) => r.id !== step.ref.id) });
+      }
       if (step.act === "use" && Page.mode() === "flight") markVisit({ hospUsed: true });
       if (step.act === "use") markVisit({ medOut: med, medKey: med ? stay : null });
       if (step.act === "use") selfHosp = !med && Page.mode() === "abroad" && !!kit.hosp && step.ref.id === kit.hosp.id;
