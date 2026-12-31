@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         Torn Oracle: Travel (fork Workaround)
 // @namespace    workaround.oracle-fork
-// @version      2.6.31-fork.2
+// @version      2.6.31-fork.3
 // @downloadURL  https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
 // @updateURL    https://raw.githubusercontent.com/LittleBigDev/torn-oracle-fork/main/torn-oracle-fork.user.js
-// @description  Fork de Torn Oracle: Travel 2.6.31 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
+// @description  Fork of Torn Oracle: Travel 2.6.31 (Ruinbringer): profits based on the best place to sell each item (bazaar, city), export alerts on every page.
+// @description:fr  Fork de Torn Oracle: Travel 2.6.31 (Ruinbringer) : profits calculés sur le meilleur canal de vente de chaque objet (bazaar, ville), alerte d'export sur toutes les pages.
 // @author       Ruinbringer
 // @license      GPL-3.0-only
-// @supportURL   https://discord.gg/uCkYscEJzr
+// @supportURL   https://github.com/LittleBigDev/torn-oracle-fork/issues
 // @match        https://www.torn.com/*
 // @grant        GM_getValue
 // @grant        GM_setValue
